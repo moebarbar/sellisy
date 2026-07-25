@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CrewEmptyState } from "@/components/dashboard/crew-empty-state";
+import { SignalStat, SIGNAL_ACCENTS } from "@/components/dashboard/signal-stat";
 import {
   Users,
   Search,
@@ -159,39 +160,9 @@ export default function CustomersPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Customers</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-total-customers">
-              {isLoading ? <Skeleton className="h-8 w-16" /> : totalCustomers}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-customers-revenue">
-              {isLoading ? <Skeleton className="h-8 w-20" /> : `$${(totalRevenue / 100).toFixed(2)}`}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Avg. Lifetime Value</CardTitle>
-            <ShoppingBag className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-avg-ltv">
-              {isLoading ? <Skeleton className="h-8 w-20" /> : `$${(avgLTV / 100).toFixed(2)}`}
-            </div>
-          </CardContent>
-        </Card>
+        <SignalStat title="Total Customers" value={totalCustomers} icon={Users} testId="text-total-customers" accent={SIGNAL_ACCENTS.teal} loading={isLoading} />
+        <SignalStat title="Total Revenue" value={`$${(totalRevenue / 100).toFixed(2)}`} icon={DollarSign} testId="text-customers-revenue" accent={SIGNAL_ACCENTS.yellow} loading={isLoading} />
+        <SignalStat title="Avg. Lifetime Value" value={`$${(avgLTV / 100).toFixed(2)}`} icon={ShoppingBag} testId="text-avg-ltv" accent={SIGNAL_ACCENTS.pink} loading={isLoading} />
       </div>
 
       {memberData && memberData.summary.total > 0 && (

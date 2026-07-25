@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ShoppingCart, DollarSign, Package, TrendingUp, Store } from "lucide-react";
 import type { Order, OrderItem, Product } from "@shared/schema";
 import { CrewEmptyState } from "@/components/dashboard/crew-empty-state";
+import { SignalStat, SIGNAL_ACCENTS } from "@/components/dashboard/signal-stat";
 
 type OrderWithItems = Order & { items: (OrderItem & { product: Product })[] };
 
@@ -47,35 +48,9 @@ export default function OrdersPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-total-revenue">
-              ${(totalRevenue / 100).toFixed(2)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Orders</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-total-orders">{completedOrders}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Avg. Order</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-avg-order">${(avgOrderValue / 100).toFixed(2)}</div>
-          </CardContent>
-        </Card>
+        <SignalStat title="Total Revenue" value={`$${(totalRevenue / 100).toFixed(2)}`} icon={DollarSign} testId="text-total-revenue" accent={SIGNAL_ACCENTS.yellow} loading={isLoading} />
+        <SignalStat title="Orders" value={completedOrders} icon={ShoppingCart} testId="text-total-orders" accent={SIGNAL_ACCENTS.pink} loading={isLoading} />
+        <SignalStat title="Avg. Order" value={`$${(avgOrderValue / 100).toFixed(2)}`} icon={TrendingUp} testId="text-avg-order" accent={SIGNAL_ACCENTS.teal} loading={isLoading} />
       </div>
 
       {isLoading ? (
