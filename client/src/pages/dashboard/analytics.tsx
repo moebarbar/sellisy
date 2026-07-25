@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useActiveStore } from "@/lib/store-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -120,31 +120,52 @@ function GrowthBadge({ value }: { value: number }) {
   );
 }
 
-function StatCard({ title, value, subtitle, icon: Icon, testId }: {
+// Neon triad — the Command Center DNA palette (rgb triples).
+const ACCENTS = {
+  yellow: "245,230,66",
+  pink: "255,60,172",
+  teal: "0,245,212",
+  orange: "255,107,53",
+} as const;
+
+function StatCard({ title, value, subtitle, icon: Icon, testId, accent = ACCENTS.yellow }: {
   title: string; value: string; subtitle?: string; icon: typeof DollarSign; testId: string;
+  /** rgb triple for the neon-triad accent. */
+  accent?: string;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        <div className="flex items-center justify-center h-8 w-8 rounded-md bg-primary/10">
-          <Icon className="h-4 w-4 text-primary" />
+    <div className="relative overflow-hidden rounded-lg border bg-card" style={{ borderColor: `rgba(${accent},0.22)` }}>
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, rgb(${accent}), transparent)` }} />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full" style={{ background: `radial-gradient(circle, rgba(${accent},0.16), transparent 70%)` }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1.4px)", backgroundSize: "5px 5px", color: `rgb(${accent})` }} />
+      <div className="relative p-5">
+        <div className="flex items-center justify-between mb-2">
+          <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>
+            {title}
+          </span>
+          <div className="flex items-center justify-center h-8 w-8 rounded-md" style={{ background: `rgba(${accent},0.12)`, color: `rgb(${accent})` }}>
+            <Icon className="h-4 w-4" />
+          </div>
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold tabular-nums" data-testid={testId}>{value}</div>
+        <div data-testid={testId} className="tabular-nums" style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 38, lineHeight: 0.95, letterSpacing: "0.5px", color: "hsl(var(--foreground))" }}>
+          {value}
+        </div>
         {subtitle && <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
-function MiniBarChart({ data, valueKey, maxVal, height = 120 }: {
+// Neon area chart in the Command Center DNA — accepts any point count
+// (7d…1y) and any series key. Gradient fill + glowing endpoint. Real data only.
+function AreaPulse({ data, valueKey, from, to, height = 150 }: {
   data: { date: string; [k: string]: any }[];
   valueKey: string;
-  maxVal: number;
+  /** gradient endpoints (hex). */
+  from: string; to: string;
   height?: number;
 }) {
+  const uid = useId().replace(/:/g, "");
   if (data.length === 0) {
     return (
       <div className="flex items-center justify-center text-muted-foreground text-sm" style={{ height }}>
@@ -152,26 +173,49 @@ function MiniBarChart({ data, valueKey, maxVal, height = 120 }: {
       </div>
     );
   }
+  const vals = data.map((d) => Number(d[valueKey]) || 0);
+  const max = Math.max(...vals, 1);
+  const W = 600, H = 150, PAD_X = 6, PAD_TOP = 14, PAD_BOTTOM = 6;
+  const n = data.length;
+  const pts = vals.map((v, i) => {
+    const x = n === 1 ? W / 2 : PAD_X + (i / (n - 1)) * (W - 2 * PAD_X);
+    const y = H - PAD_BOTTOM - (v / max) * (H - PAD_TOP - PAD_BOTTOM);
+    return [x, y] as const;
+  });
+  const line = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const area = `${line} L ${pts[n - 1][0].toFixed(1)} ${H} L ${pts[0][0].toFixed(1)} ${H} Z`;
+  const [ex, ey] = pts[n - 1];
+  const gridYs = [0.25, 0.5, 0.75].map((f) => PAD_TOP + f * (H - PAD_TOP - PAD_BOTTOM));
+
   return (
-    <div className="flex items-end gap-[2px]" style={{ height }}>
-      {data.map((d, idx) => {
-        const val = Number(d[valueKey]) || 0;
-        const barH = maxVal > 0 ? Math.max(2, (val / maxVal) * 100) : 2;
-        return (
-          <div key={d.date} className="flex-1 flex flex-col items-center gap-0.5 group">
-            <div
-              className="w-full rounded-t-sm bg-primary/70 group-hover:bg-primary transition-colors"
-              style={{ height: `${barH}%` }}
-              title={`${d.date}: ${valueKey === "revenue" ? fmt(val) : val}`}
-            />
-            {data.length <= 14 && (
-              <span className="text-[8px] text-muted-foreground -rotate-45 origin-top-left whitespace-nowrap">
-                {d.date.slice(5)}
-              </span>
-            )}
-          </div>
-        );
-      })}
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`${valueKey} over time`}>
+        <defs>
+          <linearGradient id={`ap-fill-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={from} stopOpacity="0.3" />
+            <stop offset="55%" stopColor={to} stopOpacity="0.1" />
+            <stop offset="100%" stopColor={to} stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={`ap-line-${uid}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={from} />
+            <stop offset="100%" stopColor={to} />
+          </linearGradient>
+        </defs>
+        {gridYs.map((y) => (
+          <line key={y} x1="0" y1={y} x2={W} y2={y} stroke="currentColor" strokeOpacity="0.06" strokeWidth="1" className="text-foreground" />
+        ))}
+        <path d={area} fill={`url(#ap-fill-${uid})`} className="dv-fade-in" />
+        <path d={line} fill="none" stroke={`url(#ap-line-${uid})`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 5px ${to}66)` }} />
+        <circle cx={ex} cy={ey} r="7" fill={to} opacity="0.22">
+          <animate attributeName="r" values="5;11;5" dur="2.4s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.24;0.04;0.24" dur="2.4s" repeatCount="indefinite" />
+        </circle>
+        <circle cx={ex} cy={ey} r="3.5" fill="hsl(var(--background))" stroke={to} strokeWidth="2" style={{ filter: `drop-shadow(0 0 4px ${to}cc)` }} />
+      </svg>
+      <div className="flex justify-between mt-2 px-1">
+        <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>{data[0].date.slice(5)}</span>
+        <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>{data[n - 1].date.slice(5)}</span>
+      </div>
     </div>
   );
 }
@@ -220,9 +264,6 @@ function LoadingSkeleton() {
 }
 
 function RevenueTab({ data }: { data: RevenueData }) {
-  const maxRev = data.dailyRevenue.length > 0 ? Math.max(...data.dailyRevenue.map((d) => d.revenue)) : 0;
-  const maxOrders = data.dailyRevenue.length > 0 ? Math.max(...data.dailyRevenue.map((d) => d.orders)) : 0;
-
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -239,26 +280,28 @@ function RevenueTab({ data }: { data: RevenueData }) {
             <p className="text-xs text-muted-foreground mt-1">vs. previous period: {fmt(data.prevRevenue)}</p>
           </CardContent>
         </Card>
-        <StatCard title="Total Orders" value={data.totalOrders.toLocaleString()} subtitle={`Growth: ${data.orderGrowth > 0 ? "+" : ""}${data.orderGrowth}%`} icon={ShoppingBag} testId="text-analytics-orders" />
-        <StatCard title="Avg. Order Value" value={fmt(data.avgOrderValue)} icon={TrendingUp} testId="text-analytics-aov" />
-        <StatCard title="Prev. Period Orders" value={data.prevOrders.toLocaleString()} icon={BarChart3} testId="text-analytics-prev-orders" />
+        <StatCard title="Total Orders" value={data.totalOrders.toLocaleString()} subtitle={`Growth: ${data.orderGrowth > 0 ? "+" : ""}${data.orderGrowth}%`} icon={ShoppingBag} testId="text-analytics-orders" accent={ACCENTS.pink} />
+        <StatCard title="Avg. Order Value" value={fmt(data.avgOrderValue)} icon={TrendingUp} testId="text-analytics-aov" accent={ACCENTS.teal} />
+        <StatCard title="Prev. Period Orders" value={data.prevOrders.toLocaleString()} icon={BarChart3} testId="text-analytics-prev-orders" accent={ACCENTS.orange} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Daily Revenue</CardTitle>
+            <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>Revenue Pulse</span>
+            <CardTitle className="text-base mt-0.5">Daily Revenue</CardTitle>
           </CardHeader>
           <CardContent>
-            <MiniBarChart data={data.dailyRevenue} valueKey="revenue" maxVal={maxRev} />
+            <AreaPulse data={data.dailyRevenue} valueKey="revenue" from="#F5E642" to="#FF3CAC" />
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Daily Orders</CardTitle>
+            <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>Order Flow</span>
+            <CardTitle className="text-base mt-0.5">Daily Orders</CardTitle>
           </CardHeader>
           <CardContent>
-            <MiniBarChart data={data.dailyRevenue} valueKey="orders" maxVal={maxOrders} />
+            <AreaPulse data={data.dailyRevenue} valueKey="orders" from="#FF3CAC" to="#00F5D4" />
           </CardContent>
         </Card>
       </div>
@@ -270,7 +313,7 @@ function ProductsTab({ data }: { data: ProductData }) {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard title="Active Products" value={data.totalActiveProducts.toLocaleString()} icon={Package} testId="text-analytics-active-products" />
+        <StatCard title="Active Products" value={data.totalActiveProducts.toLocaleString()} icon={Package} testId="text-analytics-active-products" accent={ACCENTS.teal} />
         {data.bestSeller && (
           <Card>
             <CardHeader className="pb-2">
@@ -338,24 +381,23 @@ function ProductsTab({ data }: { data: ProductData }) {
 }
 
 function CustomersTab({ data }: { data: CustomerData }) {
-  const maxAcq = data.acquisitionByDay.length > 0 ? Math.max(...data.acquisitionByDay.map((d) => d.count)) : 0;
-
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Customers" value={data.totalCustomers.toLocaleString()} icon={Users} testId="text-analytics-total-customers" />
-        <StatCard title="New Customers" value={data.newCustomers.toLocaleString()} icon={ArrowUpRight} testId="text-analytics-new-customers" />
-        <StatCard title="Returning" value={data.returningCustomers.toLocaleString()} subtitle={`Return rate: ${data.returnRate}%`} icon={TrendingUp} testId="text-analytics-returning" />
-        <StatCard title="Avg. Lifetime Value" value={fmt(data.avgLifetimeValue)} icon={DollarSign} testId="text-analytics-ltv" />
+        <StatCard title="Total Customers" value={data.totalCustomers.toLocaleString()} icon={Users} testId="text-analytics-total-customers" accent={ACCENTS.teal} />
+        <StatCard title="New Customers" value={data.newCustomers.toLocaleString()} icon={ArrowUpRight} testId="text-analytics-new-customers" accent={ACCENTS.yellow} />
+        <StatCard title="Returning" value={data.returningCustomers.toLocaleString()} subtitle={`Return rate: ${data.returnRate}%`} icon={TrendingUp} testId="text-analytics-returning" accent={ACCENTS.pink} />
+        <StatCard title="Avg. Lifetime Value" value={fmt(data.avgLifetimeValue)} icon={DollarSign} testId="text-analytics-ltv" accent={ACCENTS.orange} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Customer Acquisition</CardTitle>
+            <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>New Signups</span>
+            <CardTitle className="text-base mt-0.5">Customer Acquisition</CardTitle>
           </CardHeader>
           <CardContent>
-            <MiniBarChart data={data.acquisitionByDay} valueKey="count" maxVal={maxAcq} />
+            <AreaPulse data={data.acquisitionByDay} valueKey="count" from="#00F5D4" to="#F5E642" />
           </CardContent>
         </Card>
         <Card>
@@ -395,9 +437,9 @@ function CouponsTab({ data }: { data: CouponData }) {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard title="Active Coupons" value={data.activeCoupons.toLocaleString()} icon={Ticket} testId="text-analytics-active-coupons" />
-        <StatCard title="Coupon Orders" value={data.totalCouponOrders.toLocaleString()} subtitle="Orders using a coupon" icon={ShoppingBag} testId="text-analytics-coupon-orders" />
-        <StatCard title="Coupon Revenue" value={fmt(data.totalCouponRevenue)} subtitle="Revenue from coupon orders" icon={DollarSign} testId="text-analytics-coupon-revenue" />
+        <StatCard title="Active Coupons" value={data.activeCoupons.toLocaleString()} icon={Ticket} testId="text-analytics-active-coupons" accent={ACCENTS.pink} />
+        <StatCard title="Coupon Orders" value={data.totalCouponOrders.toLocaleString()} subtitle="Orders using a coupon" icon={ShoppingBag} testId="text-analytics-coupon-orders" accent={ACCENTS.yellow} />
+        <StatCard title="Coupon Revenue" value={fmt(data.totalCouponRevenue)} subtitle="Revenue from coupon orders" icon={DollarSign} testId="text-analytics-coupon-revenue" accent={ACCENTS.teal} />
       </div>
 
       <Card>
@@ -443,25 +485,25 @@ function CouponsTab({ data }: { data: CouponData }) {
 }
 
 function TrafficTab({ data }: { data: TrafficData }) {
-  const maxPV = data.dailyTraffic.length > 0 ? Math.max(...data.dailyTraffic.map((d) => d.pageViews)) : 0;
   const { funnel } = data;
 
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Page Views" value={data.pageViews.toLocaleString()} icon={Eye} testId="text-analytics-page-views" />
-        <StatCard title="Unique Visitors" value={data.uniqueVisitorsTotal.toLocaleString()} icon={Globe} testId="text-analytics-unique-visitors" />
-        <StatCard title="Product Views" value={data.productViews.toLocaleString()} icon={MousePointerClick} testId="text-analytics-product-views" />
-        <StatCard title="Conversion Rate" value={`${data.conversionRate}%`} subtitle="Visitors to buyers" icon={TrendingUp} testId="text-analytics-conversion" />
+        <StatCard title="Page Views" value={data.pageViews.toLocaleString()} icon={Eye} testId="text-analytics-page-views" accent={ACCENTS.orange} />
+        <StatCard title="Unique Visitors" value={data.uniqueVisitorsTotal.toLocaleString()} icon={Globe} testId="text-analytics-unique-visitors" accent={ACCENTS.teal} />
+        <StatCard title="Product Views" value={data.productViews.toLocaleString()} icon={MousePointerClick} testId="text-analytics-product-views" accent={ACCENTS.yellow} />
+        <StatCard title="Conversion Rate" value={`${data.conversionRate}%`} subtitle="Visitors to buyers" icon={TrendingUp} testId="text-analytics-conversion" accent={ACCENTS.pink} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Daily Page Views</CardTitle>
+            <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>Traffic Pulse</span>
+            <CardTitle className="text-base mt-0.5">Daily Page Views</CardTitle>
           </CardHeader>
           <CardContent>
-            <MiniBarChart data={data.dailyTraffic} valueKey="pageViews" maxVal={maxPV} />
+            <AreaPulse data={data.dailyTraffic} valueKey="pageViews" from="#FF6B35" to="#FF3CAC" />
           </CardContent>
         </Card>
 
