@@ -1,3 +1,5 @@
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+
 // A self-contained "Command Center" preview panel for the marketing hero.
 // It renders a stylized, non-interactive mock of the Sellisy dashboard in the
 // exact brand DNA (neon triad, Bebas numbers, Space Mono labels, halftone) so
@@ -48,7 +50,7 @@ function SignalTile({
 }
 
 // Mini Revenue Pulse — same visual language as the real dashboard chart.
-function MiniPulse() {
+function MiniPulse({ animate }: { animate: boolean }) {
   const W = 320, H = 74, PAD = 6;
   const series = [8, 14, 10, 22, 18, 30, 26, 40, 34, 52, 46, 66, 58, 78];
   const max = Math.max(...series);
@@ -76,8 +78,8 @@ function MiniPulse() {
       <path d={area} fill="url(#cp-fill)" />
       <path d={line} fill="none" stroke="url(#cp-line)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 4px rgba(255,60,172,0.4))" }} />
       <circle cx={ex} cy={ey} r="6" fill={PINK} opacity="0.22">
-        <animate attributeName="r" values="4;9;4" dur="2.4s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.24;0.04;0.24" dur="2.4s" repeatCount="indefinite" />
+        {animate && <animate attributeName="r" values="4;9;4" dur="2.4s" repeatCount="indefinite" />}
+        {animate && <animate attributeName="opacity" values="0.24;0.04;0.24" dur="2.4s" repeatCount="indefinite" />}
       </circle>
       <circle cx={ex} cy={ey} r="3" fill="var(--s-white)" stroke={PINK} strokeWidth="1.6" />
     </svg>
@@ -85,8 +87,11 @@ function MiniPulse() {
 }
 
 export function CommandPreview() {
+  const animate = !useReducedMotion();
   return (
-    <div className="cp-wrap s-float-card" aria-hidden="false">
+    // Decorative product mock — hidden from assistive tech so its illustrative
+    // numbers ("LIVE · 7 VISITORS", "$4,280") aren't read as real data.
+    <div className="cp-wrap s-float-card" aria-hidden="true">
       <div className="cp-panel">
         {/* halftone DNA texture */}
         <div aria-hidden="true" className="cp-halftone" />
@@ -133,7 +138,7 @@ export function CommandPreview() {
               </span>
               <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 8.5, color: ORANGE }}>NOW</span>
             </div>
-            <MiniPulse />
+            <MiniPulse animate={animate} />
           </div>
 
           <div className="cp-gdp">

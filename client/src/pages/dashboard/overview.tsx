@@ -26,6 +26,7 @@ import {
   Megaphone, Heart, Video, Lightbulb, Copy,
 } from "lucide-react";
 import { MilestoneCelebration } from "@/components/dashboard/milestone-celebration";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 interface Analytics {
   totalRevenue: number;
@@ -173,7 +174,7 @@ const GDP_LADDER = [
  * daily revenue as a glowing yellow→pink line over a gradient fill, with a
  * pulsing "now" endpoint. No fabricated data: driven entirely by revenueEntries.
  */
-function RevenuePulse({ entries, max }: { entries: [string, number][]; max: number }) {
+function RevenuePulse({ entries, max, animate = true }: { entries: [string, number][]; max: number; animate?: boolean }) {
   const W = 600, H = 150, PAD_X = 6, PAD_TOP = 14, PAD_BOTTOM = 6;
   const n = entries.length;
   const pts = entries.map(([, v], i) => {
@@ -205,12 +206,12 @@ function RevenuePulse({ entries, max }: { entries: [string, number][]; max: numb
       ))}
       <path d={areaPath} fill="url(#rp-fill)" className="dv-fade-in" />
       <path d={linePath} fill="none" stroke="url(#rp-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 6px rgba(255,60,172,0.45))" }} />
-      {/* pulsing "now" endpoint */}
+      {/* pulsing "now" endpoint (halted under prefers-reduced-motion) */}
       <circle cx={ex} cy={ey} r="8" fill="#FF3CAC" opacity="0.25">
-        <animate attributeName="r" values="6;12;6" dur="2.4s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.28;0.05;0.28" dur="2.4s" repeatCount="indefinite" />
+        {animate && <animate attributeName="r" values="6;12;6" dur="2.4s" repeatCount="indefinite" />}
+        {animate && <animate attributeName="opacity" values="0.28;0.05;0.28" dur="2.4s" repeatCount="indefinite" />}
       </circle>
-      <circle cx={ex} cy={ey} r="3.5" fill="#FAFAF5" stroke="#FF3CAC" strokeWidth="2" style={{ filter: "drop-shadow(0 0 5px rgba(255,60,172,0.8))" }} />
+      <circle cx={ex} cy={ey} r="3.5" fill="hsl(var(--background))" stroke="#FF3CAC" strokeWidth="2" style={{ filter: "drop-shadow(0 0 5px rgba(255,60,172,0.8))" }} />
     </svg>
   );
 }
@@ -239,15 +240,15 @@ function GdpLevelBar({ totalCents }: { totalCents: number }) {
           </span>
           <p className="text-sm mt-1" style={{ color: "hsl(var(--foreground))" }}>
             {next ? (
-              <>You're <span className="font-semibold" style={{ color: "#FF3CAC" }}>${remaining.toLocaleString()}</span> from <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px" }}>{next.label}</span></>
+              <>You're <span className="font-bold">${remaining.toLocaleString()}</span> from <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px" }}>{next.label}</span></>
             ) : (
-              <>Max level reached — <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px", color: "#F5E642" }}>$100K+ economy</span></>
+              <>Max level reached — <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px" }}>$100K+ economy</span></>
             )}
           </p>
         </div>
-        <Target className="h-4 w-4" style={{ color: "#F5E642" }} />
+        <Target className="h-4 w-4" style={{ color: "hsl(var(--muted-foreground))" }} />
       </div>
-      <div className="relative h-2.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.06)" }}>
+      <div className="relative h-2.5 rounded-full overflow-hidden" style={{ background: "hsl(var(--muted))" }}>
         <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-1000" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #F5E642, #FF3CAC)", boxShadow: "0 0 12px rgba(255,60,172,0.5)" }} />
       </div>
     </div>
@@ -667,6 +668,7 @@ function WhatsNextSection({ store }: { store?: any }) {
 export default function OverviewPage() {
   const { activeStore, activeStoreId, storesLoading } = useActiveStore();
   const { user } = useAuth();
+  const reducedMotion = useReducedMotion();
 
   const analyticsUrl = activeStoreId ? `/api/analytics?storeId=${activeStoreId}` : "/api/analytics";
   const { data: analytics, isLoading } = useQuery<Analytics>({
@@ -692,9 +694,11 @@ export default function OverviewPage() {
   const revenueDollars = ((analytics?.totalRevenue || 0) / 100);
   const revenueWhole = Math.floor(revenueDollars);
   const revenueCents = Math.round((revenueDollars - revenueWhole) * 100);
-  const avgOrder = analytics && analytics.totalOrders > 0 ? analytics.totalRevenue / analytics.totalOrders / 100 : 0;
-  const avgWhole = Math.floor(avgOrder);
-  const avgCents = Math.round((avgOrder - avgWhole) * 100);
+  // Compute from integer cents so the whole/cents split can never render a
+  // "$5.100" glitch (rounding the fractional part up to 100).
+  const avgOrderCents = analytics && analytics.totalOrders > 0 ? Math.round(analytics.totalRevenue / analytics.totalOrders) : 0;
+  const avgWhole = Math.floor(avgOrderCents / 100);
+  const avgCents = avgOrderCents % 100;
 
   if (!storesLoading && !activeStoreId) {
     return <InlineStoreCreation />;
@@ -815,7 +819,7 @@ export default function OverviewPage() {
               <Skeleton className="h-40 w-full" />
             ) : revenueEntries.length > 0 && maxRevenue > 0 ? (
               <div>
-                <RevenuePulse entries={revenueEntries} max={maxRevenue} />
+                <RevenuePulse entries={revenueEntries} max={maxRevenue} animate={!reducedMotion} />
                 <div className="flex justify-between mt-2 px-1">
                   <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>
                     {revenueEntries[0][0].slice(5)}

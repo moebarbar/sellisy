@@ -1,4 +1,5 @@
 import { useState, useId } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useQuery } from "@tanstack/react-query";
 import { useActiveStore } from "@/lib/store-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -158,11 +159,14 @@ function StatCard({ title, value, subtitle, icon: Icon, testId, accent = ACCENTS
 
 // Neon area chart in the Command Center DNA — accepts any point count
 // (7d…1y) and any series key. Gradient fill + glowing endpoint. Real data only.
-function AreaPulse({ data, valueKey, from, to, height = 150 }: {
+function AreaPulse({ data, valueKey, from, to, label, animate = true, height = 150 }: {
   data: { date: string; [k: string]: any }[];
   valueKey: string;
   /** gradient endpoints (hex). */
   from: string; to: string;
+  /** human-readable series name for the aria-label. */
+  label: string;
+  animate?: boolean;
   height?: number;
 }) {
   const uid = useId().replace(/:/g, "");
@@ -189,7 +193,7 @@ function AreaPulse({ data, valueKey, from, to, height = 150 }: {
 
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`${valueKey} over time`}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`${label} over time`}>
         <defs>
           <linearGradient id={`ap-fill-${uid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={from} stopOpacity="0.3" />
@@ -207,8 +211,8 @@ function AreaPulse({ data, valueKey, from, to, height = 150 }: {
         <path d={area} fill={`url(#ap-fill-${uid})`} className="dv-fade-in" />
         <path d={line} fill="none" stroke={`url(#ap-line-${uid})`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 5px ${to}66)` }} />
         <circle cx={ex} cy={ey} r="7" fill={to} opacity="0.22">
-          <animate attributeName="r" values="5;11;5" dur="2.4s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.24;0.04;0.24" dur="2.4s" repeatCount="indefinite" />
+          {animate && <animate attributeName="r" values="5;11;5" dur="2.4s" repeatCount="indefinite" />}
+          {animate && <animate attributeName="opacity" values="0.24;0.04;0.24" dur="2.4s" repeatCount="indefinite" />}
         </circle>
         <circle cx={ex} cy={ey} r="3.5" fill="hsl(var(--background))" stroke={to} strokeWidth="2" style={{ filter: `drop-shadow(0 0 4px ${to}cc)` }} />
       </svg>
@@ -264,6 +268,7 @@ function LoadingSkeleton() {
 }
 
 function RevenueTab({ data }: { data: RevenueData }) {
+  const animate = !useReducedMotion();
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -292,7 +297,7 @@ function RevenueTab({ data }: { data: RevenueData }) {
             <CardTitle className="text-base mt-0.5">Daily Revenue</CardTitle>
           </CardHeader>
           <CardContent>
-            <AreaPulse data={data.dailyRevenue} valueKey="revenue" from="#F5E642" to="#FF3CAC" />
+            <AreaPulse data={data.dailyRevenue} valueKey="revenue" from="#F5E642" to="#FF3CAC" label="Daily revenue" animate={animate} />
           </CardContent>
         </Card>
         <Card>
@@ -301,7 +306,7 @@ function RevenueTab({ data }: { data: RevenueData }) {
             <CardTitle className="text-base mt-0.5">Daily Orders</CardTitle>
           </CardHeader>
           <CardContent>
-            <AreaPulse data={data.dailyRevenue} valueKey="orders" from="#FF3CAC" to="#00F5D4" />
+            <AreaPulse data={data.dailyRevenue} valueKey="orders" from="#FF3CAC" to="#00F5D4" label="Daily orders" animate={animate} />
           </CardContent>
         </Card>
       </div>
@@ -381,6 +386,7 @@ function ProductsTab({ data }: { data: ProductData }) {
 }
 
 function CustomersTab({ data }: { data: CustomerData }) {
+  const animate = !useReducedMotion();
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -397,7 +403,7 @@ function CustomersTab({ data }: { data: CustomerData }) {
             <CardTitle className="text-base mt-0.5">Customer Acquisition</CardTitle>
           </CardHeader>
           <CardContent>
-            <AreaPulse data={data.acquisitionByDay} valueKey="count" from="#00F5D4" to="#F5E642" />
+            <AreaPulse data={data.acquisitionByDay} valueKey="count" from="#00F5D4" to="#F5E642" label="New signups" animate={animate} />
           </CardContent>
         </Card>
         <Card>
@@ -486,6 +492,7 @@ function CouponsTab({ data }: { data: CouponData }) {
 
 function TrafficTab({ data }: { data: TrafficData }) {
   const { funnel } = data;
+  const animate = !useReducedMotion();
 
   return (
     <div className="space-y-6">
@@ -503,7 +510,7 @@ function TrafficTab({ data }: { data: TrafficData }) {
             <CardTitle className="text-base mt-0.5">Daily Page Views</CardTitle>
           </CardHeader>
           <CardContent>
-            <AreaPulse data={data.dailyTraffic} valueKey="pageViews" from="#FF6B35" to="#FF3CAC" />
+            <AreaPulse data={data.dailyTraffic} valueKey="pageViews" from="#FF6B35" to="#FF3CAC" label="Daily page views" animate={animate} />
           </CardContent>
         </Card>
 

@@ -9,6 +9,43 @@ import { Link } from "wouter";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { getStoreBasePath } from "@/lib/utils";
 import { fireConfetti } from "@/lib/confetti";
+import { useTheme } from "@/lib/theme";
+
+// Seller accents are arbitrary hex; a pale one (yellow/teal) would make
+// white-on-accent button text or accent-on-card copy unreadable. These
+// helpers keep contrast safe in either theme.
+function parseHex(hex: string): [number, number, number] {
+  let h = hex.replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function luminance(hex: string): number {
+  const [r, g, b] = parseHex(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.2126 * b;
+}
+/** Text color to place ON an accent-filled background. */
+function onAccentText(hex: string): string {
+  return luminance(hex) > 0.55 ? "#111111" : "#ffffff";
+}
+/** An accent-colored text color that stays readable ON the page card. */
+function readableAccent(hex: string, isDark: boolean): string {
+  const l = luminance(hex);
+  if (isDark && l < 0.22) {
+    // too dark on a near-black card → lighten toward white
+    const [r, g, b] = parseHex(hex).map((v) => Math.round(v + (255 - v) * 0.5));
+    return `rgb(${r},${g},${b})`;
+  }
+  if (!isDark && l > 0.6) {
+    // too light on a white card → darken
+    const [r, g, b] = parseHex(hex).map((v) => Math.round(v * 0.5));
+    return `rgb(${r},${g},${b})`;
+  }
+  return hex;
+}
 
 type UpsellProduct = { id: string; title: string; description: string | null; priceCents: number; thumbnailUrl: string | null };
 type UpsellBundle = { id: string; name: string; description: string | null; priceCents: number; thumbnailUrl: string | null; productCount: number };
@@ -63,6 +100,8 @@ export default function CheckoutSuccessPage() {
   // accent (falls back to a confident violet), so it reads as a premium
   // continuation of their storefront — not a generic receipt.
   const accent = data?.store?.accentColor || "#7c5cff";
+  const { theme } = useTheme();
+  const accentText = readableAccent(accent, theme === "dark");
 
   // Fire confetti once when the purchase confirms — the buyer's peak moment.
   const celebrated = useRef(false);
@@ -182,7 +221,7 @@ export default function CheckoutSuccessPage() {
                 </div>
               </div>
 
-              <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.22em", color: accent }}>
+              <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.22em", color: accentText }}>
                 Purchase confirmed
               </span>
               <h1 className="mt-2 mb-1" data-testid="text-success-title" style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 48, lineHeight: 0.95, letterSpacing: "1px", color: "hsl(var(--foreground))" }}>
@@ -193,7 +232,7 @@ export default function CheckoutSuccessPage() {
               </p>
               <div className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 mb-6" style={{ background: `${accent}12`, border: `1px solid ${accent}33` }}>
                 <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>Total</span>
-                <span className="tabular-nums font-bold" style={{ color: accent }}>${(data.order.totalCents / 100).toFixed(2)}</span>
+                <span className="tabular-nums font-bold" style={{ color: accentText }}>${(data.order.totalCents / 100).toFixed(2)}</span>
               </div>
 
               {data.items && data.items.length > 0 && (
@@ -244,7 +283,7 @@ export default function CheckoutSuccessPage() {
               {(data.upsellProduct || data.upsellBundle) && (
                 <div className="w-full mt-8 pt-6 border-t space-y-4 text-left">
                   <div className="flex items-center gap-2 justify-center">
-                    <Sparkles className="h-4 w-4" style={{ color: accent }} />
+                    <Sparkles className="h-4 w-4" style={{ color: accentText }} />
                     <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground" style={{ fontFamily: "'Space Mono', monospace", letterSpacing: "0.14em" }}>You might also like</h3>
                   </div>
                   {data.upsellProduct && (
@@ -392,7 +431,7 @@ function DownloadSection({ token, fileCount, accent }: { token: string; fileCoun
       disabled={loading}
       data-testid="button-download"
       className="inline-flex items-center justify-center rounded-lg px-6 py-3 font-bold transition-transform hover:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100"
-      style={{ background: accent, color: "#fff", boxShadow: `0 0 26px ${accent}45` }}
+      style={{ background: accent, color: onAccentText(accent), boxShadow: `0 0 26px ${accent}45` }}
     >
       {loading ? (
         <Clock className="mr-2 h-4 w-4 animate-spin" />

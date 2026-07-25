@@ -57,7 +57,7 @@ export class LaunchValidationError extends Error {
 
 // Must match the templateKey enum on POST /api/stores and the
 // template-selector UI.
-export const VALID_TEMPLATES = ["neon", "silk", "aurora", "ember", "frost", "midnight", "launch"] as const;
+export const VALID_TEMPLATES = ["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad"] as const;
 
 const TEMPLATE_VIBES: Record<string, string> = {
   neon: "bold, electric, high-energy — fits gaming, fitness, hype-driven niches",
@@ -67,6 +67,10 @@ const TEMPLATE_VIBES: Record<string, string> = {
   frost: "clean, cool, professional — fits business tools, productivity, SaaS-adjacent",
   midnight: "dark, premium, focused — fits software, finance, developer tools",
   launch: "modern startup feel — fits makers, indie products, tech templates",
+  sublevel: "neon-noir underground, halftone comic energy — fits gaming, streetwear, music, hype drops",
+  bio: "link-in-bio single-column feel — fits creators, personal brands, small catalogs",
+  catalog: "grid-first storefront for many products — fits large template/asset libraries",
+  launchpad: "single-product launch page with big hero — fits one flagship course or product",
 };
 
 // ── Pure: catalog condensation ────────────────────────────────────────

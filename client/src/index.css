@@ -437,7 +437,17 @@
   50% { transform: scale(1.12); opacity: 0.25; }
 }
 .cs-ring { animation: cs-ring-pulse 2.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .cs-ring { animation: none; } }
+
+/* Global reduced-motion backstop for decorative loops that live OUTSIDE the
+   .landing-page reduced-motion block (dashboard floats, the hero preview
+   panel, the LIVE dot). SVG SMIL <animate> is handled in JS per-component. */
+@media (prefers-reduced-motion: reduce) {
+  .cs-ring,
+  .dv-float,
+  .dv-pulse-glow,
+  .cp-live-dot,
+  .cp-wrap.s-float-card { animation: none !important; }
+}
 
 .landing-page {
   --s-black: #050505;

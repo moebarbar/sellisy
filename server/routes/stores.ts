@@ -48,7 +48,7 @@ storesRouter.post("/api/stores", isAuthenticated, async (req, res) => {
   const schema = z.object({
     name: z.string().min(1).max(100),
     slug: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/),
-    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch"]),
+    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad"]),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "Invalid store data" });
@@ -81,10 +81,13 @@ storesRouter.patch("/api/stores/:id", isAuthenticated, async (req, res) => {
   const schema = z.object({
     name: z.string().min(1).max(100).optional(),
     slug: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/).optional(),
-    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch"]).optional(),
+    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad"]).optional(),
     tagline: z.string().max(200).optional().nullable(),
     logoUrl: z.string().max(500).optional().nullable(),
-    accentColor: z.string().max(20).optional().nullable(),
+    // Hex only — this value is interpolated into raw storefront <style> blocks
+    // (not just React inline styles), so a non-hex value would be a stored-CSS
+    // injection vector. Mirrors the AI-launcher's hex constraint.
+    accentColor: z.string().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Accent must be a hex color like #3b82f6").optional().nullable(),
     heroBannerUrl: z.string().max(500).optional().nullable(),
     paymentProvider: z.enum(["stripe", "paypal"]).optional(),
     paypalClientId: z.string().max(200).optional().nullable(),
