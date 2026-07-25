@@ -11,6 +11,7 @@ const h = vi.hoisted(() => {
     getAffiliateById: vi.fn(),
     getOrderById: vi.fn(),
     getOrderByStripeSession: vi.fn(),
+    getOrderByPaypalOrderId: vi.fn(),
     voidCommissionsForOrder: vi.fn(),
     getOrderItemsByOrder: vi.fn(),
     findOrCreateCustomer: vi.fn(),
@@ -220,6 +221,53 @@ describe("handleStripeRefund", () => {
       "charge.refunded",
     );
     expect(h.updateCalls.length).toBe(0);
+  });
+});
+
+// ─────────────────────── PayPal refund handling ─────────────────────────────
+// The PayPal refund path is a parallel implementation of the Stripe one; these
+// tests guard against the two drifting (e.g. the isFullRefund fix regressing on
+// PayPal only). resource.amount.value is DOLLARS; order.totalCents is cents.
+describe("handlePaypalRefund", () => {
+  const capLinks = [{ rel: "up", href: "https://api.paypal.com/v2/payments/captures/CAP_1" }];
+  beforeEach(() => {
+    h.storage.getOrderByPaypalOrderId.mockResolvedValue({ id: "ord_1", totalCents: 10000 });
+    h.storage.voidCommissionsForOrder.mockResolvedValue(undefined);
+  });
+
+  it("marks a full refund as REFUNDED and revokes download tokens", async () => {
+    await WebhookHandlers.handlePaypalRefund({ id: "ref_1", links: capLinks, amount: { value: "100.00" } });
+    const orderUpdate = h.updateCalls.find((c) => c.table === orders);
+    expect(orderUpdate?.set.status).toBe("REFUNDED");
+    expect(orderUpdate?.set.refundedAmountCents).toBe(10000);
+    expect(orderUpdate?.set.paypalRefundId).toBe("ref_1");
+    expect(h.updateCalls.some((c) => c.table === downloadTokens)).toBe(true);
+    expect(h.storage.voidCommissionsForOrder).toHaveBeenCalledWith("ord_1", "order_refunded");
+  });
+
+  it("marks a partial refund as PARTIALLY_REFUNDED and does NOT revoke tokens", async () => {
+    await WebhookHandlers.handlePaypalRefund({ id: "ref_2", links: capLinks, amount: { value: "30.00" } });
+    const orderUpdate = h.updateCalls.find((c) => c.table === orders);
+    expect(orderUpdate?.set.status).toBe("PARTIALLY_REFUNDED");
+    expect(orderUpdate?.set.refundedAmountCents).toBe(3000);
+    expect(h.updateCalls.some((c) => c.table === downloadTokens)).toBe(false);
+    expect(h.storage.voidCommissionsForOrder).toHaveBeenCalledWith("ord_1", "order_partially_refunded");
+  });
+
+  it("falls back to custom_id when the capture id doesn't match an order", async () => {
+    h.storage.getOrderByPaypalOrderId.mockResolvedValue(null);
+    h.storage.getOrderById.mockResolvedValue({ id: "ord_9", totalCents: 5000 });
+    await WebhookHandlers.handlePaypalRefund({ id: "ref_3", links: capLinks, custom_id: "ord_9", amount: { value: "50.00" } });
+    expect(h.storage.getOrderById).toHaveBeenCalledWith("ord_9");
+    const orderUpdate = h.updateCalls.find((c) => c.table === orders);
+    expect(orderUpdate?.set.status).toBe("REFUNDED");
+  });
+
+  it("no-ops when no Sellisy order matches", async () => {
+    h.storage.getOrderByPaypalOrderId.mockResolvedValue(null);
+    await WebhookHandlers.handlePaypalRefund({ id: "ref_4", links: capLinks, amount: { value: "100.00" } });
+    expect(h.updateCalls.length).toBe(0);
+    expect(h.storage.voidCommissionsForOrder).not.toHaveBeenCalled();
   });
 });
 

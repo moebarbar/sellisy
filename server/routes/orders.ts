@@ -764,7 +764,13 @@ ordersRouter.get("/api/checkout/success/:identifier", async (req, res) => {
         order = (await storage.getOrderById(order.id))!;
 
         if (order.couponId) {
-          await storage.incrementCouponUses(order.couponId);
+          // Conditional increment so a limited coupon can't be redeemed past
+          // its cap. Payment is already captured — don't reject; just log the
+          // overshoot for ops to reconcile (mirrors the PayPal path).
+          const claimed = await storage.incrementCouponUsesIfAvailable(order.couponId);
+          if (!claimed) {
+            console.warn(`[coupon] race overshoot — order ${order.id} used coupon ${order.couponId} but cap was reached`);
+          }
         }
 
         let customerId: string | null = null;

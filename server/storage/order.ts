@@ -97,6 +97,23 @@ export const orderStorage = {
     await db.update(coupons).set({ currentUses: sql`${coupons.currentUses} + 1`, updatedAt: new Date() }).where(eq(coupons.id, id));
   },
 
+  // Atomic conditional increment — only bumps if the cap isn't already hit
+  // (maxUses null = unlimited). Returns true if it claimed a use, false if the
+  // coupon was already at its cap (overshoot). Same pattern the checkout tx
+  // uses; the Stripe/PayPal completion paths call this so a limited coupon
+  // can't be redeemed past maxUses under concurrency.
+  async incrementCouponUsesIfAvailable(id: string): Promise<boolean> {
+    const claimed = await db
+      .update(coupons)
+      .set({ currentUses: sql`${coupons.currentUses} + 1`, updatedAt: new Date() })
+      .where(and(
+        eq(coupons.id, id),
+        sql`(${coupons.maxUses} IS NULL OR ${coupons.currentUses} < ${coupons.maxUses})`,
+      ))
+      .returning({ id: coupons.id });
+    return claimed.length > 0;
+  },
+
   async deleteCoupon(id: string) {
     await db.update(coupons).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(coupons.id, id));
   },
