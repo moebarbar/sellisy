@@ -45,6 +45,7 @@ import { applyCouponDiscount, type CouponDiscountType } from "@shared/coupon";
 import { safeFetch } from "../lib/safe-url";
 import { signedDownloadUrlFor } from "../r2Storage";
 import { getAppUrl, getCustomerFromCookie, getUserId, hashToken } from "./_helpers";
+import { downloadTokenGate } from "@shared/download-token";
 
 export const ordersRouter = Router();
 
@@ -1402,17 +1403,10 @@ ordersRouter.post("/api/customer/download", isCustomerAuthenticated, async (req,
 
 ordersRouter.get("/api/download/:token", async (req, res) => {
   const downloadToken = await storage.getDownloadTokenByHash(req.params.token as string);
-  if (!downloadToken) return res.status(404).json({ message: "Invalid download token" });
+  const gate = downloadTokenGate(downloadToken);
+  if (gate) return res.status(gate.status).json({ message: gate.message });
 
-  if (downloadToken.revokedAt) {
-    return res.status(410).json({ message: "Download link has been revoked (order was refunded)." });
-  }
-
-  if (new Date() > downloadToken.expiresAt) {
-    return res.status(410).json({ message: "Download link expired" });
-  }
-
-  const order = await storage.getOrderById(downloadToken.orderId);
+  const order = await storage.getOrderById(downloadToken!.orderId);
   if (!order) return res.status(404).json({ message: "Order not found" });
 
   // Subscription orders: files stay available only while the subscription
@@ -1422,7 +1416,7 @@ ordersRouter.get("/api/download/:token", async (req, res) => {
     return res.status(subAccess.status).json({ message: subAccess.message });
   }
 
-  const items = await storage.getOrderItemsByOrder(downloadToken.orderId);
+  const items = await storage.getOrderItemsByOrder(downloadToken!.orderId);
   const files: { name: string; url: string }[] = [];
 
   for (const item of items) {
