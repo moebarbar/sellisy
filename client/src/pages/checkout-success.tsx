@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { CheckCircle, Download, AlertCircle, ArrowLeft, Package, Clock, FileDown
 import { Link } from "wouter";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { getStoreBasePath } from "@/lib/utils";
+import { fireConfetti } from "@/lib/confetti";
 
 type UpsellProduct = { id: string; title: string; description: string | null; priceCents: number; thumbnailUrl: string | null };
 type UpsellBundle = { id: string; name: string; description: string | null; priceCents: number; thumbnailUrl: string | null; productCount: number };
@@ -20,7 +21,7 @@ type SuccessData = {
     status: string;
   };
   downloadToken: string;
-  store?: { name: string; slug: string } | null;
+  store?: { name: string; slug: string; accentColor?: string | null; logoUrl?: string | null } | null;
   items?: { title: string; priceCents: number }[];
   fileCount?: number;
   upsellProduct?: UpsellProduct | null;
@@ -57,6 +58,21 @@ export default function CheckoutSuccessPage() {
   });
 
   const storeBasePath = useMemo(() => data?.store ? getStoreBasePath(data.store.slug) : "", [data?.store?.slug]);
+
+  // Honor the seller's brand: the celebratory moment glows in their store
+  // accent (falls back to a confident violet), so it reads as a premium
+  // continuation of their storefront — not a generic receipt.
+  const accent = data?.store?.accentColor || "#7c5cff";
+
+  // Fire confetti once when the purchase confirms — the buyer's peak moment.
+  const celebrated = useRef(false);
+  useEffect(() => {
+    if (data?.order.status === "COMPLETED" && !celebrated.current) {
+      celebrated.current = true;
+      const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (!reduced) setTimeout(() => fireConfetti(60), 250);
+    }
+  }, [data?.order.status]);
 
   // One-click upsell: start a fresh checkout for the recommended item with
   // the buyer's email prefilled, instead of bouncing through the product
@@ -157,16 +173,28 @@ export default function CheckoutSuccessPage() {
             </>
           ) : (
             <>
-              <div className="flex items-center justify-center h-16 w-16 rounded-full bg-green-500/10 mb-5">
-                <CheckCircle className="h-8 w-8 text-green-500" />
+              {/* Glowing accent success ring — the buyer's peak moment */}
+              <div className="relative flex items-center justify-center mb-6" style={{ height: 92, width: 92 }}>
+                <span aria-hidden="true" className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${accent}33, transparent 70%)` }} />
+                <span aria-hidden="true" className="absolute rounded-full cs-ring" style={{ inset: 8, border: `1.5px solid ${accent}55` }} />
+                <div className="relative flex items-center justify-center rounded-full" style={{ height: 60, width: 60, background: `${accent}1f`, border: `2px solid ${accent}` }}>
+                  <CheckCircle className="h-8 w-8" style={{ color: accent }} strokeWidth={2.4} />
+                </div>
               </div>
-              <h1 className="text-2xl font-bold mb-2" data-testid="text-success-title">Payment Successful</h1>
-              <p className="text-muted-foreground mb-1">
-                Thank you for your purchase!
+
+              <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.22em", color: accent }}>
+                Purchase confirmed
+              </span>
+              <h1 className="mt-2 mb-1" data-testid="text-success-title" style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 48, lineHeight: 0.95, letterSpacing: "1px", color: "hsl(var(--foreground))" }}>
+                You&rsquo;re all set
+              </h1>
+              <p className="text-muted-foreground mb-5">
+                {data.store ? <>Thanks for supporting <span className="font-semibold" style={{ color: "hsl(var(--foreground))" }}>{data.store.name}</span> — your files are ready below.</> : "Thank you for your purchase — your files are ready below."}
               </p>
-              <p className="text-sm text-muted-foreground mb-6">
-                Order total: ${(data.order.totalCents / 100).toFixed(2)}
-              </p>
+              <div className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 mb-6" style={{ background: `${accent}12`, border: `1px solid ${accent}33` }}>
+                <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.14em", color: "hsl(var(--muted-foreground))" }}>Total</span>
+                <span className="tabular-nums font-bold" style={{ color: accent }}>${(data.order.totalCents / 100).toFixed(2)}</span>
+              </div>
 
               {data.items && data.items.length > 0 && (
                 <div className="w-full mb-6 text-left">
@@ -186,7 +214,7 @@ export default function CheckoutSuccessPage() {
               )}
 
               {data.downloadToken && (
-                <DownloadSection token={data.downloadToken} fileCount={data.fileCount || 0} />
+                <DownloadSection token={data.downloadToken} fileCount={data.fileCount || 0} accent={accent} />
               )}
 
               {data.store && (
@@ -216,8 +244,8 @@ export default function CheckoutSuccessPage() {
               {(data.upsellProduct || data.upsellBundle) && (
                 <div className="w-full mt-8 pt-6 border-t space-y-4 text-left">
                   <div className="flex items-center gap-2 justify-center">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">You might also like</h3>
+                    <Sparkles className="h-4 w-4" style={{ color: accent }} />
+                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground" style={{ fontFamily: "'Space Mono', monospace", letterSpacing: "0.14em" }}>You might also like</h3>
                   </div>
                   {data.upsellProduct && (
                     <Card className="hover-elevate">
@@ -301,7 +329,7 @@ export default function CheckoutSuccessPage() {
   );
 }
 
-function DownloadSection({ token, fileCount }: { token: string; fileCount: number }) {
+function DownloadSection({ token, fileCount, accent }: { token: string; fileCount: number; accent: string }) {
   const [files, setFiles] = useState<{ name: string; url: string }[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [noFiles, setNoFiles] = useState(false);
@@ -359,13 +387,19 @@ function DownloadSection({ token, fileCount }: { token: string; fileCount: numbe
   }
 
   return (
-    <Button onClick={handleDownload} disabled={loading} data-testid="button-download">
+    <button
+      onClick={handleDownload}
+      disabled={loading}
+      data-testid="button-download"
+      className="inline-flex items-center justify-center rounded-lg px-6 py-3 font-bold transition-transform hover:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100"
+      style={{ background: accent, color: "#fff", boxShadow: `0 0 26px ${accent}45` }}
+    >
       {loading ? (
         <Clock className="mr-2 h-4 w-4 animate-spin" />
       ) : (
         <Download className="mr-2 h-4 w-4" />
       )}
       {fileCount > 1 ? `Download Files (${fileCount})` : "Download File"}
-    </Button>
+    </button>
   );
 }

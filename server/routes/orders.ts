@@ -872,7 +872,7 @@ ordersRouter.get("/api/checkout/success/:identifier", async (req, res) => {
       status: order.status,
     },
     downloadToken: tokenHash,
-    store: store ? { name: store.name, slug: store.slug } : null,
+    store: store ? { name: store.name, slug: store.slug, accentColor: store.accentColor, logoUrl: store.logoUrl } : null,
     items: emailItems,
     fileCount,
     upsellProduct,
