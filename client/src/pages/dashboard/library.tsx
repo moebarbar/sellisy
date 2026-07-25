@@ -822,7 +822,7 @@ function AddProductDialog({ open, onClose }: { open: boolean; onClose: () => voi
     if (!file) return;
     setFileUploading(true);
     try {
-      const result = await uploadDeliverableFile(file);
+      const result = await uploadDeliverableFile(file, "deliverable");
       if (result) {
         setFileUrl(result.objectPath);
         setFileName(file.name);

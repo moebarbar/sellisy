@@ -1,6 +1,7 @@
 import type { Express, Request } from "express";
 import { isAuthenticated } from "../auth";
 import { isR2Available, getUploadPresignedUrl } from "../../r2Storage";
+import { resolveUploadPrefix } from "../../lib/upload-prefix";
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB hard cap
 
@@ -25,6 +26,7 @@ function isAllowedMime(contentType: string | undefined): boolean {
   const trimmed = contentType.split(";")[0].trim();
   return ALLOWED_MIME_PATTERNS.some((re) => re.test(trimmed));
 }
+
 
 function getRequestUserId(req: Request): string | null {
   return (req as any).sellisyUserId ?? null;
@@ -67,7 +69,7 @@ export function registerObjectStorageRoutes(app: Express): void {
 
   app.post("/api/uploads/request-url", isAuthenticated, async (req, res) => {
     try {
-      const { name, size, contentType } = req.body ?? {};
+      const { name, size, contentType, kind } = req.body ?? {};
 
       if (!name) {
         return res.status(400).json({ error: "Missing required field: name" });
@@ -85,8 +87,9 @@ export function registerObjectStorageRoutes(app: Express): void {
 
       const userId = getRequestUserId(req);
       // Namespace every upload under the owner's id so one tenant cannot
-      // overwrite or guess another tenant's object keys.
-      const prefix = userId ? `u/${userId}` : "uploads";
+      // overwrite or guess another tenant's object keys. Deliverables route to
+      // a private prefix when enabled (see resolveUploadPrefix).
+      const prefix = resolveUploadPrefix(kind, userId);
 
       if (useReplitStorage) {
         const { ObjectStorageService } = await import("./objectStorage");

@@ -722,7 +722,7 @@ function ProductFormDialog({
     if (!file) return;
     setFileUploading(true);
     try {
-      const result = await uploadFile(file);
+      const result = await uploadFile(file, "deliverable");
       if (result) {
         setFileUrl(result.objectPath);
       }

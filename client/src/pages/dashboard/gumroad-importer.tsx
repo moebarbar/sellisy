@@ -996,7 +996,7 @@ function ShellRow({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleManualFile = async (file: File) => {
-    const result = await uploadFile(file);
+    const result = await uploadFile(file, "deliverable");
     if (result) onManualUploaded(result.objectPath, file.name, file.size);
   };
 

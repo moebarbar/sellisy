@@ -1,6 +1,9 @@
 import { useState, useCallback } from "react";
 import type { UppyFile } from "@uppy/core";
 
+/** "asset" = public display file (image/logo); "deliverable" = paid download. */
+export type UploadKind = "asset" | "deliverable";
+
 interface UploadMetadata {
   name: string;
   size: number;
@@ -61,7 +64,7 @@ export function useUpload(options: UseUploadOptions = {}) {
    * IMPORTANT: Send JSON metadata, NOT the file itself.
    */
   const requestUploadUrl = useCallback(
-    async (file: File): Promise<UploadResponse> => {
+    async (file: File, kind: UploadKind = "asset"): Promise<UploadResponse> => {
       const response = await fetch("/api/uploads/request-url", {
         method: "POST",
         headers: {
@@ -71,6 +74,9 @@ export function useUpload(options: UseUploadOptions = {}) {
           name: file.name,
           size: file.size,
           contentType: file.type || "application/octet-stream",
+          // "deliverable" = a paid download; the server routes it to a private
+          // prefix. Defaults to "asset" (public: thumbnails, hero, logos).
+          kind,
         }),
       });
 
@@ -119,7 +125,7 @@ export function useUpload(options: UseUploadOptions = {}) {
    * @returns The upload response containing the object path
    */
   const uploadFile = useCallback(
-    async (file: File): Promise<UploadResponse | null> => {
+    async (file: File, kind: UploadKind = "asset"): Promise<UploadResponse | null> => {
       setIsUploading(true);
       setError(null);
       setProgress(0);
@@ -127,7 +133,7 @@ export function useUpload(options: UseUploadOptions = {}) {
       try {
         // Step 1: Request presigned URL (send metadata as JSON)
         setProgress(10);
-        const uploadResponse = await requestUploadUrl(file);
+        const uploadResponse = await requestUploadUrl(file, kind);
 
         await uploadToPresignedUrl(file, uploadResponse.uploadURL);
 
