@@ -156,6 +156,104 @@ function AnimatedStatCard({
   );
 }
 
+// GDP milestone ladder — mirrors milestone-celebration.tsx thresholds so the
+// "Leveling up" bar and the celebration agree. Cents.
+const GDP_LADDER = [
+  { label: "First sale", cents: 1 },
+  { label: "$100", cents: 10_000 },
+  { label: "$1K", cents: 100_000 },
+  { label: "$5K", cents: 500_000 },
+  { label: "$10K", cents: 1_000_000 },
+  { label: "$50K", cents: 5_000_000 },
+  { label: "$100K", cents: 10_000_000 },
+];
+
+/**
+ * Revenue Pulse — the Command Center's signature neon area chart. Renders real
+ * daily revenue as a glowing yellow→pink line over a gradient fill, with a
+ * pulsing "now" endpoint. No fabricated data: driven entirely by revenueEntries.
+ */
+function RevenuePulse({ entries, max }: { entries: [string, number][]; max: number }) {
+  const W = 600, H = 150, PAD_X = 6, PAD_TOP = 14, PAD_BOTTOM = 6;
+  const n = entries.length;
+  const pts = entries.map(([, v], i) => {
+    const x = n === 1 ? W / 2 : PAD_X + (i / (n - 1)) * (W - 2 * PAD_X);
+    const ratio = max > 0 ? v / max : 0;
+    const y = H - PAD_BOTTOM - ratio * (H - PAD_TOP - PAD_BOTTOM);
+    return [x, y] as const;
+  });
+  const linePath = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L ${pts[n - 1][0].toFixed(1)} ${H} L ${pts[0][0].toFixed(1)} ${H} Z`;
+  const [ex, ey] = pts[n - 1];
+  const gridYs = [0.25, 0.5, 0.75].map((f) => PAD_TOP + f * (H - PAD_TOP - PAD_BOTTOM));
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-40" data-testid="chart-revenue" role="img" aria-label="Revenue over the last 14 days">
+      <defs>
+        <linearGradient id="rp-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#F5E642" stopOpacity="0.32" />
+          <stop offset="55%" stopColor="#FF3CAC" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#FF3CAC" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="rp-line" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#F5E642" />
+          <stop offset="100%" stopColor="#FF3CAC" />
+        </linearGradient>
+      </defs>
+      {gridYs.map((y) => (
+        <line key={y} x1="0" y1={y} x2={W} y2={y} stroke="currentColor" strokeOpacity="0.06" strokeWidth="1" className="text-foreground" />
+      ))}
+      <path d={areaPath} fill="url(#rp-fill)" className="dv-fade-in" />
+      <path d={linePath} fill="none" stroke="url(#rp-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 6px rgba(255,60,172,0.45))" }} />
+      {/* pulsing "now" endpoint */}
+      <circle cx={ex} cy={ey} r="8" fill="#FF3CAC" opacity="0.25">
+        <animate attributeName="r" values="6;12;6" dur="2.4s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.28;0.05;0.28" dur="2.4s" repeatCount="indefinite" />
+      </circle>
+      <circle cx={ex} cy={ey} r="3.5" fill="#FAFAF5" stroke="#FF3CAC" strokeWidth="2" style={{ filter: "drop-shadow(0 0 5px rgba(255,60,172,0.8))" }} />
+    </svg>
+  );
+}
+
+/**
+ * GDP "Leveling up" bar — economic-GDP framing: shows how close the seller's
+ * take-home is to the next earnings milestone. Real totalRevenue only.
+ */
+function GdpLevelBar({ totalCents }: { totalCents: number }) {
+  const nextIdx = GDP_LADDER.findIndex((m) => totalCents < m.cents);
+  const next = nextIdx === -1 ? null : GDP_LADDER[nextIdx];
+  const prevCents = nextIdx <= 0 ? 0 : GDP_LADDER[nextIdx - 1].cents;
+  const pct = next
+    ? Math.min(100, Math.max(2, ((totalCents - prevCents) / (next.cents - prevCents)) * 100))
+    : 100;
+  const remaining = next ? Math.ceil((next.cents - totalCents) / 100) : 0;
+
+  return (
+    <div className="relative overflow-hidden rounded-lg border bg-card p-5" style={{ borderColor: "rgba(245,230,66,0.22)" }} data-testid="gdp-level-bar">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, #F5E642, #FF3CAC, transparent)" }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1.4px)", backgroundSize: "5px 5px", color: "#F5E642" }} />
+      <div className="relative flex items-center justify-between gap-3 mb-3">
+        <div>
+          <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.16em", color: "hsl(var(--muted-foreground))" }}>
+            Your GDP · Leveling up
+          </span>
+          <p className="text-sm mt-1" style={{ color: "hsl(var(--foreground))" }}>
+            {next ? (
+              <>You're <span className="font-semibold" style={{ color: "#FF3CAC" }}>${remaining.toLocaleString()}</span> from <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px" }}>{next.label}</span></>
+            ) : (
+              <>Max level reached — <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px", color: "#F5E642" }}>$100K+ economy</span></>
+            )}
+          </p>
+        </div>
+        <Target className="h-4 w-4" style={{ color: "#F5E642" }} />
+      </div>
+      <div className="relative h-2.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.06)" }}>
+        <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-1000" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #F5E642, #FF3CAC)", boxShadow: "0 0 12px rgba(255,60,172,0.5)" }} />
+      </div>
+    </div>
+  );
+}
+
 const CHECKLIST_DISMISSED_KEY = "sellisy_checklist_dismissed";
 
 function InlineStoreCreation() {
@@ -704,31 +802,28 @@ export default function OverviewPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0">
-            <CardTitle className="text-base font-semibold">Revenue (Last 14 Days)</CardTitle>
+            <div>
+              <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.16em", color: "hsl(var(--muted-foreground))" }}>
+                Revenue Pulse
+              </span>
+              <CardTitle className="text-base font-semibold mt-0.5">Last 14 days</CardTitle>
+            </div>
             <BarChart3 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {isLoading ? (
               <Skeleton className="h-40 w-full" />
-            ) : revenueEntries.length > 0 ? (
-              <div className="flex items-end gap-1 h-40" data-testid="chart-revenue">
-                {revenueEntries.map(([date, value], idx) => {
-                  const height = maxRevenue > 0 ? Math.max(4, (value / maxRevenue) * 100) : 4;
-                  return (
-                    <div key={date} className="flex-1 flex flex-col items-center gap-1 group">
-                      <div className="relative w-full">
-                        <div
-                          className="w-full rounded-t-sm transition-all duration-500 dv-bar-grow"
-                          style={{ height: `${height}%`, animationDelay: `${idx * 60}ms`, background: "linear-gradient(to top, #F5E642, #FF3CAC)", boxShadow: "0 0 12px rgba(245,230,66,0.25)" } as React.CSSProperties}
-                          title={`${date}: $${(value / 100).toFixed(2)}`}
-                        />
-                      </div>
-                      <span className="text-[9px] text-muted-foreground -rotate-45 origin-top-left whitespace-nowrap">
-                        {date.slice(5)}
-                      </span>
-                    </div>
-                  );
-                })}
+            ) : revenueEntries.length > 0 && maxRevenue > 0 ? (
+              <div>
+                <RevenuePulse entries={revenueEntries} max={maxRevenue} />
+                <div className="flex justify-between mt-2 px-1">
+                  <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    {revenueEntries[0][0].slice(5)}
+                  </span>
+                  <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    {revenueEntries[revenueEntries.length - 1][0].slice(5)}
+                  </span>
+                </div>
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center h-40 text-center">
@@ -779,6 +874,10 @@ export default function OverviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      {analytics && analytics.totalOrders > 0 && (
+        <GdpLevelBar totalCents={analytics.totalRevenue} />
+      )}
 
       {analytics && analytics.totalOrders === 0 && analytics.totalProducts > 0 && (
         <Card className="border-dashed dv-fade-in">
