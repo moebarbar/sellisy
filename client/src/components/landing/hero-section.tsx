@@ -1,3 +1,5 @@
+import { CommandPreview } from "./command-preview";
+
 function GrainOverlay() {
   return (
     <svg className="s-grain" width="100%" height="100%">
@@ -79,6 +81,9 @@ export function HeroSection() {
             ))}
           </div>
         </div>
+
+        {/* Live product preview — the Command Center, shown not told */}
+        <CommandPreview />
       </div>
     </section>
   );
