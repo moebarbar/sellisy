@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
@@ -76,6 +77,7 @@ function ApplyForm({ store }: { store: StoreInfo }) {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const { ensureAge } = useAgeGate();
   const [error, setError] = useState<string | null>(null);
 
   const ratePercent = Math.round(store.affiliateDefaultRateBps / 100);
@@ -83,10 +85,13 @@ function ApplyForm({ store }: { store: StoreInfo }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setSubmitting(true);
     try {
       const res = await apiRequest("POST", "/api/affiliate/apply", {
         storeSlug: store.slug,
+        ageAttestation,
         email: email.trim().toLowerCase(),
         name: name.trim(),
         code: code.trim().toLowerCase(),

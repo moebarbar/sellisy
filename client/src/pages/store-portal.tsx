@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { usePageMeta } from "@/hooks/use-page-meta";
@@ -153,10 +154,13 @@ function PortalLogin({ store, theme, onLogin }: {
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [devLink, setDevLink] = useState<string | null>(null);
+  const { ensureAge } = useAgeGate();
 
   const loginMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/customer/login", { email, storeSlug: store.slug });
+      const ageAttestation = await ensureAge();
+      if (!ageAttestation) throw new Error("Please confirm your date of birth to continue.");
+      const res = await apiRequest("POST", "/api/customer/login", { email, storeSlug: store.slug, ageAttestation });
       return res.json();
     },
     onSuccess: (data: any) => {

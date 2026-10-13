@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -18,6 +19,7 @@ export default function AccountLoginPage() {
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [devLink, setDevLink] = useState<string | null>(null);
+  const { ensureAge } = useAgeGate();
   usePageMeta({ title: "Customer Sign-in", noindex: true });
 
   const { data: customer, isLoading: meLoading } = useQuery<CustomerMe>({
@@ -27,7 +29,9 @@ export default function AccountLoginPage() {
 
   const loginMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/customer/login", { email });
+      const ageAttestation = await ensureAge();
+      if (!ageAttestation) throw new Error("Please confirm your date of birth to continue.");
+      const res = await apiRequest("POST", "/api/customer/login", { email, ageAttestation });
       return res.json();
     },
     onSuccess: (data: any) => {

@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { getStoreBasePath } from "@/lib/utils";
 import { fireConfetti } from "@/lib/confetti";
+import { useAgeGate } from "@/components/age-gate";
 import { useTheme } from "@/lib/theme";
 
 // Seller accents are arbitrary hex; a pale one (yellow/teal) would make
@@ -117,8 +118,11 @@ export default function CheckoutSuccessPage() {
   // the buyer's email prefilled, instead of bouncing through the product
   // page. Falls back to a toastless inline reset on failure.
   const [upsellBuying, setUpsellBuying] = useState<string | null>(null);
+  const { ensureAge } = useAgeGate();
   const buyUpsell = async (kind: "product" | "bundle", id: string) => {
     if (!data?.store) return;
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setUpsellBuying(id);
     try {
       const res = await fetch("/api/checkout", {
@@ -127,6 +131,7 @@ export default function CheckoutSuccessPage() {
         body: JSON.stringify({
           storeId: data.store.slug,
           buyerEmail: data.order.buyerEmail,
+          ageAttestation,
           ...(kind === "product" ? { productId: id } : { bundleId: id }),
         }),
       });

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -157,8 +158,11 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
 
   usePageMeta(seoMeta);
 
+  const { ensureAge } = useAgeGate();
   const handleBuy = async () => {
     if (!data) return;
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     const pwywEnabled = !!(data.product as any).pwywEnabled;
     const pwywMinCents = ((data.product as any).pwywMinCents ?? 0) as number;
 
@@ -191,7 +195,7 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, ageAttestation }),
       });
       const result = await res.json();
       if (!res.ok) {

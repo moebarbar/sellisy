@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/lib/theme";
+import { AgeGateProvider } from "@/components/age-gate";
 import { DashboardLayout } from "@/components/dashboard/layout";
 import { isCustomDomain } from "@/lib/utils";
 import { ClerkAuthBridge } from "@/lib/clerk-bridge";
@@ -364,7 +365,9 @@ function App() {
       <ThemeProvider>
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <AgeGateProvider>
+            <Router />
+          </AgeGateProvider>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

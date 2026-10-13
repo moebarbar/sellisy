@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ export function LeadMagnetModal({
   colors: c,
 }: LeadMagnetModalProps) {
   const [email, setEmail] = useState("");
+  const { ensureAge } = useAgeGate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +42,8 @@ export function LeadMagnetModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setLoading(true);
 
     try {
@@ -47,6 +51,7 @@ export function LeadMagnetModal({
         email,
         productId,
         storeId,
+        ageAttestation,
       });
       const data = await res.json();
       window.location.href = `/claim/success?orderId=${data.orderId}&store=${storeSlug}`;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -85,8 +86,11 @@ export default function BundleDetailPage({ params: propParams }: { params?: { sl
 
   usePageMeta(seoMeta);
 
+  const { ensureAge } = useAgeGate();
   const handleBuy = async () => {
     if (!data) return;
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setBuying(true);
     setCouponError("");
     trackEvent(data.store.id, "checkout_start", { bundleId: data.bundle.id });
@@ -96,7 +100,7 @@ export default function BundleDetailPage({ params: propParams }: { params?: { sl
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, ageAttestation }),
       });
       const result = await res.json();
       if (!res.ok) {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import type { Store } from "@shared/schema";
 import type { ThemeColors, StorefrontTheme } from "../theme-types";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
@@ -14,6 +15,7 @@ interface NewsletterSectionProps {
 export function NewsletterSection({ store, c, theme, subscriberCount = 0 }: NewsletterSectionProps) {
   const revealRef = useScrollReveal();
   const [email, setEmail] = useState("");
+  const { ensureAge } = useAgeGate();
   const [loading, setLoading] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,12 +30,14 @@ export function NewsletterSection({ store, c, theme, subscriberCount = 0 }: News
     e.preventDefault();
     if (!email) return;
     setError(null);
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setLoading(true);
     try {
       const res = await fetch(`/api/storefront/${store.slug}/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, ageAttestation }),
       });
       if (!res.ok) {
         const data = await res.json();

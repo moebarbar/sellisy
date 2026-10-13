@@ -1,4 +1,5 @@
 import { useUser } from "@clerk/react";
+import { AgeRequiredGate } from "./age-required-gate";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { StoreProvider, useActiveStore } from "@/lib/store-context";
 import { getStorePublicUrl } from "@/lib/utils";
@@ -57,6 +58,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
+    <AgeRequiredGate>
     <StoreProvider>
       <SidebarProvider style={style as React.CSSProperties}>
         <div className="dashboard-shell flex h-screen w-full">
@@ -71,6 +73,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </div>
       </SidebarProvider>
     </StoreProvider>
+    </AgeRequiredGate>
   );
 }
 

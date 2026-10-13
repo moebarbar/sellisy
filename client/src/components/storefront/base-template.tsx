@@ -19,6 +19,7 @@ import { TestimonialsSection } from "./sections/testimonials-section";
 import { FaqSection } from "./sections/faq-section";
 import { NewsletterSection } from "./sections/newsletter-section";
 import { ReviewsSection } from "./sections/reviews-section";
+import { useAgeGate } from "@/components/age-gate";
 import { HeroSection } from "./sections/hero-section";
 import { BundlesSection } from "./sections/bundles-section";
 import { BlogSection } from "./sections/blog-section";
@@ -135,7 +136,10 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
   const regular = filtered.filter(p => !p.isFeatured);
   const revealRef = useScrollReveal();
 
+  const { ensureAge } = useAgeGate();
   const processCheckout = async (product: StorefrontProduct, paymentMethod?: "stripe" | "paypal") => {
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setCheckoutError(null);
     setCheckoutLoading(true);
     try {
@@ -144,7 +148,7 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, ageAttestation }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -164,12 +168,15 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
 
   const processCartCheckout = async (paymentMethod?: "stripe" | "paypal") => {
     if (cartItems.length === 0) return;
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setCheckoutError(null);
     setCheckoutLoading(true);
     try {
       const body: Record<string, any> = {
         storeId: store.id,
         items: cartItems.map(i => ({ productId: i.productId })),
+        ageAttestation,
       };
       if (paymentMethod) body.paymentMethod = paymentMethod;
       const res = await fetch("/api/checkout", {

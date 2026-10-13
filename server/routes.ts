@@ -41,6 +41,7 @@ import {
   sanitizeStore,
 } from "./routes/_helpers";
 import { verifyUnsubscribeToken } from "./crypto/unsubscribe-token";
+import { refuseIfUnderAge } from "./lib/age-gate";
 import { encryptPaymentSecret } from "./crypto/payment-secret";
 
 
@@ -967,6 +968,8 @@ ${urls}</urlset>`;
   });
 
   app.post("/api/storefront/:slug/subscribe", async (req, res) => {
+    // COPPA: newsletter signup collects an email without an account.
+    if (refuseIfUnderAge(req.body, res)) return;
     const store = await storage.getStoreBySlug(req.params.slug as string);
     if (!store) return res.status(404).json({ message: "Store not found" });
 

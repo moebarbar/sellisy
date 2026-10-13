@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { AgeScreenForm, getStoredAgeAttestation } from "@/components/age-gate";
+import type { AgeAttestation } from "@shared/age";
 import { useLocation, useSearch } from "wouter";
 import { SignIn, SignUp, useUser, ClerkLoading, ClerkLoaded } from "@clerk/react";
 import { apiRequest } from "@/lib/queryClient";
@@ -181,6 +183,8 @@ export default function AuthPage() {
   const { isLoaded, isSignedIn } = useUser();
   const { toast } = useToast();
   const [mode, setMode] = useState<Mode>("sign-in");
+  // COPPA: Clerk's sign-up form is only shown after the neutral age screen.
+  const [signupAge, setSignupAge] = useState<AgeAttestation | null>(() => getStoredAgeAttestation());
   usePageMeta({ title: "Sign in to Sellisy", noindex: true });
 
   useEffect(() => {
@@ -353,14 +357,29 @@ export default function AuthPage() {
               appearance={clerkAppearance}
             />
           ) : (
-            <SignUp
-              routing="hash"
-              signInUrl="/auth"
-              forceRedirectUrl="/dashboard"
-              appearance={clerkAppearance}
-            />
+            signupAge ? (
+              // The birth month/year rides along as unsafeMetadata; the server
+              // recomputes the age before any local account row is created
+              // and then deletes it (see enforceSignupAgeGate).
+              <SignUp
+                routing="hash"
+                signInUrl="/auth"
+                forceRedirectUrl="/dashboard"
+                appearance={clerkAppearance}
+                unsafeMetadata={{ ageAttestation: signupAge }}
+              />
+            ) : (
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-6" data-testid="card-signup-age">
+                <AgeScreenForm onPass={setSignupAge} />
+              </div>
+            )
           )}
         </ClerkLoaded>
+        <p className="mt-4 text-center text-xs text-muted-foreground" data-testid="text-auth-legal">
+          By {mode === "sign-up" ? "creating an account" : "signing in"} you agree to our{" "}
+          <a href="/terms" className="underline hover:text-foreground">Terms of Service</a> and{" "}
+          <a href="/privacy" className="underline hover:text-foreground">Privacy Policy</a>.
+        </p>
       </div>
     </div>
   );

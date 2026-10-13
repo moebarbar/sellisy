@@ -15,6 +15,7 @@ import {
 } from "../emails";
 import { authStorage } from "../replit_integrations/auth/storage";
 import { affiliatePayouts } from "@shared/schema";
+import { refuseIfUnderAge } from "../lib/age-gate";
 
 export const affiliateRouter = Router();
 
@@ -354,6 +355,8 @@ const applySchema = z.object({
 });
 
 affiliateRouter.post("/apply", applyLimiter, async (req: Request, res: Response) => {
+  // COPPA: an application collects name + email without an account.
+  if (refuseIfUnderAge(req.body, res)) return;
   const parsed = applySchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ ok: false, message: parsed.error.errors[0].message });
 

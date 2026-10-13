@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -69,13 +70,16 @@ export function NeonTemplate({ store, products, bundles }: { store: Store; produ
   const regular = filtered.filter(p => !p.isFeatured);
   const revealRef = useScrollReveal();
 
+  const { ensureAge } = useAgeGate();
   const handleBuy = async (product: StorefrontProduct) => {
+    const ageAttestation = await ensureAge();
+    if (!ageAttestation) return; // under age / dismissed — send nothing
     setCheckoutError(null);
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId: store.id, productId: product.id }),
+        body: JSON.stringify({ storeId: store.id, productId: product.id, ageAttestation }),
       });
       const data = await res.json();
       if (!res.ok) {

@@ -46,6 +46,7 @@ import { safeFetch } from "../lib/safe-url";
 import { signedDownloadUrlFor } from "../r2Storage";
 import { getAppUrl, getCustomerFromCookie, getUserId, hashToken } from "./_helpers";
 import { downloadTokenGate } from "@shared/download-token";
+import { refuseIfUnderAge } from "../lib/age-gate";
 
 export const ordersRouter = Router();
 
@@ -130,6 +131,8 @@ ordersRouter.get("/api/orders/:storeId", isAuthenticated, async (req, res) => {
 });
 ordersRouter.post("/api/checkout", async (req, res) => {
   try {
+  // COPPA: refuse before anything is stored (the buyer email lands on the order).
+  if (refuseIfUnderAge(req.body, res)) return;
   const schema = z.object({
     storeId: z.string(),
     productId: z.string().optional(),
@@ -944,6 +947,8 @@ ordersRouter.post("/api/resend-download", async (req, res) => {
 // ========== FREE PRODUCT CLAIM (Lead Magnet) ==========
 
 ordersRouter.post("/api/claim-free", async (req, res) => {
+  // COPPA: a free claim collects an email without an account.
+  if (refuseIfUnderAge(req.body, res)) return;
   const schema = z.object({
     email: z.string().email(),
     productId: z.string(),
@@ -1094,6 +1099,8 @@ async function isCustomerAuthenticated(req: Request, res: Response, next: NextFu
 }
 
 ordersRouter.post("/api/customer/login", async (req, res) => {
+  // COPPA: login creates a customer record for any email (findOrCreateCustomer).
+  if (refuseIfUnderAge(req.body, res)) return;
   const schema = z.object({ email: z.string().email() });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "Please enter a valid email address." });
