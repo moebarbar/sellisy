@@ -81,6 +81,19 @@ export async function startWorkers() {
   }
 
   try {
+    const { processAgentRun } = await import('../agents/runner');
+    const agentRunWorker = new Worker(
+      'agent-run',
+      async (job) => processAgentRun(job.data.runId),
+      { connection: redisConnection, concurrency: 4 },
+    );
+    attachFailHandler(agentRunWorker, 'agent-run');
+    console.log('[queue] agent-run worker started');
+  } catch (err: any) {
+    console.error('[queue] failed to start agent-run worker:', err?.message);
+  }
+
+  try {
     const { processBrainJob } = await import('../jobs/brain-report');
     const brainWorker = new Worker(
       'brain-report',

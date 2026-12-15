@@ -82,3 +82,15 @@ export const reviewRequestQueue = new Queue('review-request', {
     removeOnFail: { count: 200 },
   },
 });
+
+// Agent runs (server/agents). attempts: 1 — a run records its own failure in
+// agent_runs, and a blind retry would re-spend AI budget and could repeat a
+// side effect (e.g. a second email to the customer).
+export const agentRunQueue = new Queue('agent-run', {
+  connection: redisConnection,
+  defaultJobOptions: {
+    attempts: 1,
+    removeOnComplete: { count: 200 },
+    removeOnFail: { count: 200 },
+  },
+});

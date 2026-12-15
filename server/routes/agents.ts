@@ -1,0 +1,180 @@
+// Agent engine API.
+//
+// Owner (authenticated, store-scoped):
+//   GET  /api/stores/:id/agents                         catalog + this store's settings
+//   PUT  /api/stores/:id/agents/:kind                   enable / configure an agent
+//   GET  /api/stores/:id/agent-actions                  approvals inbox (pending first)
+//   POST /api/stores/:id/agent-actions/:actionId/approve|reject
+//   GET  /api/stores/:id/agent-runs                     run log with full trace + cost
+//
+// Public:
+//   POST /api/storefront/:slug/contact                  buyer question → support agent
+//
+// Mounted in registerRoutes as: app.use(agentsRouter)
+
+import { Router, type Request, type Response } from "express";
+import { z } from "zod";
+import rateLimit from "express-rate-limit";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+
+import { db } from "../db";
+import { storage } from "../storage";
+import { isAuthenticated } from "../replit_integrations/auth";
+import { agentActions, agentRuns, agents, storeMessages } from "@shared/schema";
+import { getUserId } from "./_helpers";
+import { refuseIfUnderAge } from "../lib/age-gate";
+import { AGENT_CATALOG } from "../agents/catalog";
+import { emitAgentEvent } from "../agents/events";
+import { decideAgentAction } from "../agents/runner";
+import { realAgentDeps } from "../agents/deps";
+import { AGENT_MODEL } from "../agents/model";
+
+export const agentsRouter = Router();
+
+/** Resolves the store only if the caller owns it; otherwise answers 404. */
+async function ownedStore(req: Request, res: Response) {
+  const store = await storage.getStoreById(req.params.id as string);
+  if (!store || store.ownerId !== getUserId(req)) {
+    res.status(404).json({ message: "Store not found" });
+    return null;
+  }
+  return store;
+}
+
+agentsRouter.get("/api/stores/:id/agents", isAuthenticated, async (req, res) => {
+  const store = await ownedStore(req, res);
+  if (!store) return;
+
+  const rows = await db.select().from(agents).where(eq(agents.storeId, store.id));
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const spend = await db
+    .select({ agentId: agentRuns.agentId, micros: sql<number>`coalesce(sum(${agentRuns.costMicros}), 0)::int`, runs: sql<number>`count(*)::int` })
+    .from(agentRuns)
+    .where(and(eq(agentRuns.storeId, store.id), gte(agentRuns.createdAt, monthStart)))
+    .groupBy(agentRuns.agentId);
+
+  res.json({
+    model: AGENT_MODEL,
+    agents: Object.values(AGENT_CATALOG).map((def) => {
+      const row = rows.find((r) => r.kind === def.kind);
+      const s = spend.find((x) => x.agentId === row?.id);
+      return {
+        kind: def.kind,
+        title: def.title,
+        description: def.description,
+        tools: def.tools.map((t) => ({ name: t.name, risk: t.risk })),
+        enabled: row?.enabled ?? false,
+        autonomy: row?.autonomy ?? "ask",
+        instructions: row?.instructions ?? "",
+        monthlyBudgetCents: row?.monthlyBudgetCents ?? 500,
+        monthSpendMicros: s?.micros ?? 0,
+        monthRuns: s?.runs ?? 0,
+      };
+    }),
+  });
+});
+
+const configSchema = z.object({
+  enabled: z.boolean().optional(),
+  autonomy: z.enum(["ask", "auto"]).optional(),
+  instructions: z.string().max(2000).optional(),
+  monthlyBudgetCents: z.number().int().min(0).max(100_000).optional(),
+});
+
+agentsRouter.put("/api/stores/:id/agents/:kind", isAuthenticated, async (req, res) => {
+  const store = await ownedStore(req, res);
+  if (!store) return;
+  const kind = req.params.kind as string;
+  if (!AGENT_CATALOG[kind]) return res.status(404).json({ message: "Unknown agent" });
+  const parsed = configSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "Invalid settings" });
+
+  const [row] = await db
+    .insert(agents)
+    .values({ storeId: store.id, kind, ...parsed.data })
+    .onConflictDoUpdate({ target: [agents.storeId, agents.kind], set: { ...parsed.data, updatedAt: new Date() } })
+    .returning();
+  res.json(row);
+});
+
+agentsRouter.get("/api/stores/:id/agent-actions", isAuthenticated, async (req, res) => {
+  const store = await ownedStore(req, res);
+  if (!store) return;
+  const rows = await db
+    .select()
+    .from(agentActions)
+    .where(eq(agentActions.storeId, store.id))
+    .orderBy(sql`(${agentActions.status} = 'pending') desc`, desc(agentActions.createdAt))
+    .limit(50);
+  res.json(rows);
+});
+
+for (const decision of ["approve", "reject"] as const) {
+  agentsRouter.post(`/api/stores/:id/agent-actions/:actionId/${decision}`, isAuthenticated, async (req, res) => {
+    const store = await ownedStore(req, res);
+    if (!store) return;
+    const out = await decideAgentAction(req.params.actionId as string, store.id, decision === "approve");
+    if (out.status === "not_pending") return res.status(409).json({ message: "This action was already handled." });
+    res.json(out);
+  });
+}
+
+agentsRouter.get("/api/stores/:id/agent-runs", isAuthenticated, async (req, res) => {
+  const store = await ownedStore(req, res);
+  if (!store) return;
+  const rows = await db
+    .select({ run: agentRuns, message: storeMessages })
+    .from(agentRuns)
+    .leftJoin(storeMessages, eq(agentRuns.triggerRef, storeMessages.id))
+    .where(eq(agentRuns.storeId, store.id))
+    .orderBy(desc(agentRuns.createdAt))
+    .limit(30);
+  res.json(rows.map((r) => ({ ...r.run, message: r.message ? { email: r.message.email, name: r.message.name, body: r.message.body, status: r.message.status } : null })));
+});
+
+// ── Public contact form ────────────────────────────────────────────────
+
+const contactLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { message: "Too many messages. Please try again later." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const contactSchema = z.object({
+  email: z.string().email().max(255),
+  name: z.string().max(120).optional(),
+  message: z.string().min(5).max(4000),
+});
+
+agentsRouter.post("/api/storefront/:slug/contact", contactLimiter, async (req, res) => {
+  // COPPA: collects a name + email without an account.
+  if (refuseIfUnderAge(req.body, res)) return;
+
+  const store = await storage.getStoreBySlug(req.params.slug as string);
+  if (!store) return res.status(404).json({ message: "Store not found" });
+  const parsed = contactSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "Please enter a valid email and a message." });
+
+  const [msg] = await db
+    .insert(storeMessages)
+    .values({ storeId: store.id, email: parsed.data.email.toLowerCase(), name: parsed.data.name?.trim() || null, body: parsed.data.message.trim() })
+    .returning({ id: storeMessages.id });
+  res.status(201).json({ ok: true });
+
+  // After the response: wake the support agent if the owner enabled one;
+  // otherwise forward the message so it is never silently dropped.
+  try {
+    const [support] = await db.select().from(agents).where(and(eq(agents.storeId, store.id), eq(agents.kind, "support"), eq(agents.enabled, true)));
+    if (support) {
+      await emitAgentEvent(store.id, "customer.message_received", msg.id);
+    } else {
+      await realAgentDeps.notifyOwner(store.id, "New message from your storefront", `From: ${parsed.data.email}\n\n${parsed.data.message.trim()}`);
+    }
+  } catch (err) {
+    console.error("[agents] contact dispatch failed:", (err as Error).message);
+  }
+});

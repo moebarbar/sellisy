@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, pgEnum, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, pgEnum, uniqueIndex, index, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1219,3 +1219,94 @@ export const courseLessonComments = pgTable("course_lesson_comments", {
 export const insertCourseLessonCommentSchema = createInsertSchema(courseLessonComments).omit({ id: true, createdAt: true, updatedAt: true, deletedAt: true });
 export type InsertCourseLessonComment = z.infer<typeof insertCourseLessonCommentSchema>;
 export type CourseLessonComment = typeof courseLessonComments.$inferSelect;
+
+// ─────────────────────────────── Agents ────────────────────────────────
+// The agent engine: triggers (store events) wake agents, agents call typed
+// tools, and risky tool calls wait for the owner's approval. See server/agents.
+
+// A buyer's question sent from the storefront contact form. The first trigger
+// source for the support agent.
+export const storeMessages = pgTable("store_messages", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  name: varchar("name", { length: 120 }),
+  body: text("body").notNull(),
+  // new → replied | escalated | closed
+  status: varchar("status", { length: 20 }).notNull().default("new"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("store_messages_store_idx").on(t.storeId, t.createdAt),
+]);
+export type StoreMessage = typeof storeMessages.$inferSelect;
+
+// One row per (store, agent kind). `autonomy` decides whether public-facing
+// actions (e.g. emailing a customer) run on their own or wait for approval.
+// Money-risk tools ALWAYS wait, whatever this says.
+export const agents = pgTable("agents", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  kind: varchar("kind", { length: 40 }).notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  autonomy: varchar("autonomy", { length: 10 }).notNull().default("ask"), // ask | auto
+  instructions: text("instructions"),
+  // Hard monthly AI spend cap, in cents. Runs are refused once reached.
+  monthlyBudgetCents: integer("monthly_budget_cents").notNull().default(500),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("agents_store_kind_idx").on(t.storeId, t.kind),
+]);
+export type Agent = typeof agents.$inferSelect;
+
+// One execution of an agent for one trigger. `steps` is the full trace (model
+// turns + tool calls) for the run log. Cost is in micro-dollars (1e-6 USD) so
+// sub-cent runs still add up correctly.
+export const agentRuns = pgTable("agent_runs", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  agentId: varchar("agent_id", { length: 64 }).notNull(),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  triggerType: varchar("trigger_type", { length: 60 }).notNull(),
+  triggerRef: varchar("trigger_ref", { length: 64 }),
+  // queued → running → completed | waiting_approval | failed
+  status: varchar("status", { length: 20 }).notNull().default("queued"),
+  steps: jsonb("steps").$type<AgentRunStep[]>().notNull().default([]),
+  summary: text("summary"),
+  error: text("error"),
+  model: varchar("model", { length: 60 }),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  costMicros: integer("cost_micros").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  finishedAt: timestamp("finished_at"),
+}, (t) => [
+  index("agent_runs_store_idx").on(t.storeId, t.createdAt),
+  index("agent_runs_agent_idx").on(t.agentId, t.createdAt),
+]);
+export type AgentRun = typeof agentRuns.$inferSelect;
+
+export type AgentRunStep =
+  | { type: "model"; text: string; at: string }
+  | { type: "tool"; tool: string; input: unknown; outcome: "executed" | "queued_for_approval" | "error"; result: string; at: string };
+
+// A tool call the agent proposed that needs the owner's decision. Approving
+// executes the STORED call exactly as shown — the model is not consulted again.
+export const agentActions = pgTable("agent_actions", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  runId: varchar("run_id", { length: 64 }).notNull(),
+  agentId: varchar("agent_id", { length: 64 }).notNull(),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  tool: varchar("tool", { length: 60 }).notNull(),
+  input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+  // Trigger context the tool needs at execution time (e.g. which customer).
+  context: jsonb("context").$type<Record<string, unknown>>().notNull().default({}),
+  preview: text("preview").notNull(),
+  // pending → executed | rejected | failed
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  result: text("result"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  decidedAt: timestamp("decided_at"),
+}, (t) => [
+  index("agent_actions_store_status_idx").on(t.storeId, t.status, t.createdAt),
+]);
+export type AgentAction = typeof agentActions.$inferSelect;

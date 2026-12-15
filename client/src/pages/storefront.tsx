@@ -6,6 +6,7 @@ import { NeonTemplate } from "@/components/storefront/neon-template";
 import { SilkTemplate } from "@/components/storefront/silk-template";
 import { BaseTemplate } from "@/components/storefront/base-template";
 import { getTheme } from "@/components/storefront/themes";
+import { ContactStore } from "@/components/storefront/contact-store";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { trackEvent } from "@/lib/tracking";
 import type { Store, Product, Bundle, StoreTestimonial, StoreFaq, StoreReview } from "@shared/schema";
@@ -94,18 +95,23 @@ export default function StorefrontPage({ params: propParams }: { params?: { slug
   }
 
   const templateKey = data.store.templateKey;
-
-  if (legacyTemplates.includes(templateKey)) {
-    if (templateKey === "silk") {
-      return <SilkTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
-    }
-    return <NeonTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
-  }
-
   const theme = getTheme(templateKey);
-  if (theme) {
-    return <BaseTemplate store={data.store} products={data.products} bundles={data.bundles || []} theme={theme} testimonials={data.testimonials} faqs={data.faqs} reviews={data.reviews} subscriberCount={data.subscriberCount ?? 0} />;
+
+  let template: JSX.Element;
+  if (legacyTemplates.includes(templateKey)) {
+    template = templateKey === "silk"
+      ? <SilkTemplate store={data.store} products={data.products} bundles={data.bundles || []} />
+      : <NeonTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
+  } else if (theme) {
+    template = <BaseTemplate store={data.store} products={data.products} bundles={data.bundles || []} theme={theme} testimonials={data.testimonials} faqs={data.faqs} reviews={data.reviews} subscriberCount={data.subscriberCount ?? 0} />;
+  } else {
+    template = <NeonTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
   }
 
-  return <NeonTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
+  return (
+    <>
+      {template}
+      <ContactStore slug={data.store.slug} storeName={data.store.name} accent={data.store.accentColor} />
+    </>
+  );
 }

@@ -28,6 +28,7 @@ import { productsRouter } from "./routes/products";
 import { kbBlogRouter } from "./routes/kb-blog";
 import { storesRouter } from "./routes/stores";
 import { aiLaunchRouter } from "./routes/ai-launch";
+import { agentsRouter } from "./routes/agents";
 import {
   effectiveTier,
   ensureUserProfile,
@@ -75,6 +76,7 @@ export async function registerRoutes(
   app.use(storesRouter);
   // aiLaunchRouter: the AI Store Launcher (create + poll).
   app.use(aiLaunchRouter);
+  app.use(agentsRouter);
 
   // One-click unsubscribe. Stateless: HMAC of orderId is enough to authorize
   // the flip. Responds with a tiny HTML confirmation page so the user sees
