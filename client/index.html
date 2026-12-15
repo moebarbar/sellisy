@@ -37,13 +37,12 @@
          loads faster on /auth. -->
     <link rel="preconnect" href="https://clerk.sellisy.com" crossorigin>
     <link rel="dns-prefetch" href="https://clerk.sellisy.com">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Core UI fonts: landing page, dashboard, storefront themes (display=optional prevents flash) -->
-    <!-- Trimmed font set: dropped Permanent Marker (unused), italics, and
-         narrowed variable axis to weights we actually use. ~60% smaller
-         download than the previous URL. -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=optional">
+    <!-- Core UI fonts, SELF-HOSTED (script/vendor-fonts.mjs). No request to
+         Google: loading Google's font CDN leaks every visitor's IP to a
+         third party. font-display: optional is preserved in the CSS. -->
+    <link rel="preload" href="/fonts/bebas-neue/bebas-neue-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/inter/inter-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/fonts/site-fonts.css">
   </head>
   <body>
     <div id="root"></div>

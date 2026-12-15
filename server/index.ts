@@ -347,10 +347,12 @@ app.use((req, res, next) => {
   const csp = [
     `default-src 'self'`,
     `script-src ${scriptSrc}`,
-    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
-    `font-src 'self' https://fonts.gstatic.com data:`,
+    // Fonts are self-hosted (client/public/fonts) — no Google Fonts origins,
+    // so a regression that re-adds a remote font link is blocked by the browser.
+    `style-src 'self' 'unsafe-inline'`,
+    `font-src 'self' data:`,
     `img-src 'self' data: blob: https://cdn.sellisy.com https://*.googleapis.com https://*.gstatic.com https://*.unsplash.com https://img.clerk.com https://${clerkHost} https://${clerkDevHost} https://public-files.gumroad.com https://*.gumroad.com https://*.analyio.com`,
-    `connect-src 'self' https://api.sellisy.com https://cdn.sellisy.com https://fonts.googleapis.com https://${clerkHost} https://${clerkDevHost} https://cloudflareinsights.com https://*.r2.cloudflarestorage.com https://*.analyio.com ${isDev ? "ws: wss:" : ""}`.trim(),
+    `connect-src 'self' https://api.sellisy.com https://cdn.sellisy.com https://${clerkHost} https://${clerkDevHost} https://cloudflareinsights.com https://*.r2.cloudflarestorage.com https://*.analyio.com ${isDev ? "ws: wss:" : ""}`.trim(),
     `frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://www.paypal.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com`,
     `worker-src 'self' blob:`,
     `frame-ancestors 'self'`,

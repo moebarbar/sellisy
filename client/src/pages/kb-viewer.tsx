@@ -382,6 +382,18 @@ export default function KbViewerPage() {
     ogType: "article",
   });
 
+  // The seller's chosen KB font comes from our self-hosted library
+  // (/fonts/kb-fonts.css) — never from Google — so buyers' IPs stay first-party.
+  const kbFont = data?.knowledgeBase?.fontFamily as string | undefined;
+  useEffect(() => {
+    if (!kbFont || document.getElementById("kb-viewer-fonts")) return;
+    const link = document.createElement("link");
+    link.id = "kb-viewer-fonts";
+    link.rel = "stylesheet";
+    link.href = "/fonts/kb-fonts.css";
+    document.head.appendChild(link);
+  }, [kbFont]);
+
   useEffect(() => {
     if (data?.pages && data.pages.length > 0 && !activePageId && data.hasAccess) {
       const sorted = [...data.pages].filter(p => !p.parentPageId).sort((a, b) => a.sortOrder - b.sortOrder);
