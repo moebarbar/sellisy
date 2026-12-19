@@ -88,7 +88,7 @@ function BlogBlockRenderer({ block }: { block: BlogBlock }) {
         if (videoId) {
           return (
             <div className="my-8 aspect-video rounded-xl overflow-hidden shadow-sm">
-              <iframe src={`https://www.youtube.com/embed/${videoId}`} className="w-full h-full" allowFullScreen />
+              <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}`} className="w-full h-full" allowFullScreen />
             </div>
           );
         }

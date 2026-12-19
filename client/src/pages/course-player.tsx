@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { privacyEmbedUrl } from "@/lib/video-embed";
 import { useParams, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -61,12 +62,9 @@ function fmtDuration(s: number | null): string {
 function toEmbedUrl(url: string | null): string | null {
   if (!url) return null;
   const u = url.trim();
-  // YouTube
-  const ytMatch = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
-  // Vimeo
-  const vimeoMatch = u.match(/vimeo\.com\/(\d+)/);
-  if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+  // YouTube → youtube-nocookie, Vimeo → dnt=1 (no tracking cookies pre-consent)
+  const privacy = privacyEmbedUrl(u);
+  if (privacy) return privacy;
   // Already an embed URL or non-YT/Vimeo — return as-is and let iframe try
   return u;
 }

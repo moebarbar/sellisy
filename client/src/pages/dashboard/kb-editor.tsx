@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, useLayoutEffect } from "react";
+import { privacyEmbedUrl } from "@/lib/video-embed";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -2609,7 +2610,7 @@ function MediaUrlBlock({
     ) : type === "video" ? (
       <div className="rounded-md overflow-hidden bg-muted aspect-video">
         <iframe
-          src={block.content.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}
+          src={privacyEmbedUrl(block.content) ?? block.content}
           className="w-full h-full"
           allowFullScreen
           data-testid={`video-block-${block.id}`}

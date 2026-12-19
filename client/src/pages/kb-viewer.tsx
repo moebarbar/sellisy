@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { privacyEmbedUrl } from "@/lib/video-embed";
 import { useRoute, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
@@ -253,7 +254,7 @@ function BlockRenderer({ block, listNumber }: { block: KbViewBlock; listNumber?:
     case "video": {
       // Only embed real http(s) URLs — a raw `javascript:` value here would
       // execute in the iframe on load (stored XSS against the buyer).
-      const embedSrc = block.content.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/");
+      const embedSrc = privacyEmbedUrl(block.content) ?? block.content;
       return block.content && isHttpUrl(embedSrc) ? (
         <div className="py-2 aspect-video rounded-md overflow-hidden">
           <iframe src={embedSrc} className="w-full h-full rounded-md" allowFullScreen />
