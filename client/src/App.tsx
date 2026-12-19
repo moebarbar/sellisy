@@ -49,6 +49,7 @@ const PrivacyPage = lazy(() => import("@/pages/privacy"));
 const AboutPage = lazy(() => import("@/pages/about"));
 const DataDeletionPage = lazy(() => import("@/pages/data-deletion"));
 const TermsPage = lazy(() => import("@/pages/terms"));
+const DmcaPage = lazy(() => import("@/pages/dmca"));
 const AccountLoginPage = lazy(() => import("@/pages/account/login"));
 const AccountVerifyPage = lazy(() => import("@/pages/account/verify"));
 const AccountPurchasesPage = lazy(() => import("@/pages/account/purchases"));
@@ -333,6 +334,7 @@ function Router() {
               <Route path="/about" component={AboutPage} />
               <Route path="/data-deletion" component={DataDeletionPage} />
               <Route path="/terms" component={TermsPage} />
+              <Route path="/dmca" component={DmcaPage} />
               <Route path="/account" component={AccountLoginPage} />
               <Route path="/account/verify" component={AccountVerifyPage} />
               <Route path="/account/purchases" component={AccountPurchasesPage} />

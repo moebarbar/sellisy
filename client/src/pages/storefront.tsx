@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ReportCopyrightLink } from "@/components/report-copyright-link";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -111,6 +112,7 @@ export default function StorefrontPage({ params: propParams }: { params?: { slug
   return (
     <>
       {template}
+      <ReportCopyrightLink />
       <ContactStore slug={data.store.slug} storeName={data.store.name} accent={data.store.accentColor} />
     </>
   );

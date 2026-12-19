@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { ReportCopyrightLink } from "@/components/report-copyright-link";
 import { BUYER_CANCEL_HOW, renewalTermsText } from "@shared/renewal";
 import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
@@ -855,6 +856,7 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
           <span className="text-sm tracking-wide" style={{ color: c.textTer }}>Powered by Sellisy</span>
         </div>
       </footer>
+      <ReportCopyrightLink />
     </div>
   );
 }

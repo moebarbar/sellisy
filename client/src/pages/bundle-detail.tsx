@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { ReportCopyrightLink } from "@/components/report-copyright-link";
 import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
@@ -496,6 +497,7 @@ export default function BundleDetailPage({ params: propParams }: { params?: { sl
           <span className="text-sm tracking-wide" style={{ color: c.textTer }}>Powered by Sellisy</span>
         </div>
       </footer>
+      <ReportCopyrightLink />
     </div>
   );
 }

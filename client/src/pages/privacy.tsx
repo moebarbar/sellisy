@@ -56,7 +56,7 @@ export default function PrivacyPolicy() {
               How we collect, use, and protect your data &mdash; in plain English.
             </p>
             <p className="s-label" style={{ color: "rgba(250,250,245,0.3)", fontSize: 11, marginTop: 12, letterSpacing: 1 }}>
-              Last updated: April 30, 2026
+              Last updated: December 19, 2026
             </p>
           </div>
 
@@ -80,7 +80,8 @@ export default function PrivacyPolicy() {
                 <li><strong style={{ color: "var(--s-white)" }}>Store data</strong> &mdash; store name, branding, products, prices, uploaded files</li>
                 <li><strong style={{ color: "var(--s-white)" }}>Order data</strong> &mdash; buyer email, amount, payment IDs, download tokens</li>
                 <li><strong style={{ color: "var(--s-white)" }}>Usage data</strong> &mdash; page views, IP, browser, device type, referrer</li>
-                <li><strong style={{ color: "var(--s-white)" }}>Communications</strong> &mdash; transactional and (opt-in) marketing emails</li>
+                <li><strong style={{ color: "var(--s-white)" }}>Communications</strong> &mdash; transactional and (opt-in) marketing emails, and messages you send a store through its contact form</li>
+                <li><strong style={{ color: "var(--s-white)" }}>Age check</strong> &mdash; your birth month and year, used once to confirm you are old enough and then discarded; we store only that the check passed</li>
               </ul>
               <p style={{ marginTop: 16, padding: 12, background: "rgba(255,255,255,0.03)", borderLeft: "2px solid var(--s-yellow)", borderRadius: 4 }}>
                 Payment card details are <strong style={{ color: "var(--s-yellow)" }}>never</strong> stored on our servers. Stripe and PayPal handle them directly.
@@ -91,7 +92,9 @@ export default function PrivacyPolicy() {
               <ul style={{ paddingLeft: 20, listStyle: "disc", display: "flex", flexDirection: "column", gap: 8 }}>
                 <li>To create and operate your account</li>
                 <li>To process purchases and deliver digital downloads</li>
-                <li>To send transactional emails (receipts, password resets)</li>
+                <li>To send transactional emails (receipts, download links, sign-in links)</li>
+                <li>To send marketing emails you subscribed to or that relate to a store you bought from &mdash; every one has an unsubscribe link that works immediately</li>
+                <li>To run AI features a creator turns on (drafting content, weekly reports, answering customer messages)</li>
                 <li>To provide analytics so creators see their store performance</li>
                 <li>To prevent fraud and comply with legal obligations</li>
                 <li>To improve the product (aggregated, non-identifying data only)</li>
@@ -99,22 +102,29 @@ export default function PrivacyPolicy() {
             </Section>
 
             <Section title="04 / SERVICE PROVIDERS">
-              <p style={{ marginBottom: 12 }}>Trusted third parties we use:</p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
+              <p style={{ marginBottom: 12 }}>These are the third parties our systems send data to, and what each one receives:</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
                 {[
-                  { name: "Clerk", purpose: "Authentication" },
-                  { name: "Stripe", purpose: "Payments" },
-                  { name: "PayPal", purpose: "Payments" },
-                  { name: "Cloudflare R2", purpose: "File storage" },
-                  { name: "Brevo", purpose: "Email delivery" },
-                  { name: "Railway / Neon", purpose: "Hosting & DB" },
+                  { name: "Clerk", purpose: "Sign-in for creators: email, name, profile photo, login activity" },
+                  { name: "Stripe", purpose: "Card payments, subscriptions and tax: buyer email, order amount, payment details" },
+                  { name: "PayPal", purpose: "PayPal payments: buyer email, order amount" },
+                  { name: "Cloudflare", purpose: "Network, security, file storage (R2), custom domains and cookieless page analytics: IP address, requested pages, uploaded files" },
+                  { name: "Brevo", purpose: "Email delivery: recipient address and email content" },
+                  { name: "Railway / Neon", purpose: "Hosting, database and background jobs: all service data" },
+                  { name: "Anthropic", purpose: "AI features: store and product text, and customer messages when a creator enables the support agent" },
+                  { name: "Sentry", purpose: "Error reports (when enabled): technical error details, no personal profile" },
+                  { name: "Analyio", purpose: "Marketing analytics on the sellisy.com home page, only if you allow it" },
+                  { name: "Gumroad", purpose: "Only when a creator imports their Gumroad catalog: their Gumroad access token and product data" },
+                  { name: "YouTube / Vimeo", purpose: "Only on pages where a creator embedded a video, loaded in their privacy modes: your IP address when the player loads" },
+                  { name: "Google Cloud Storage", purpose: "Legacy file storage, only where configured: uploaded files" },
                 ].map((p) => (
                   <div key={p.name} style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
                     <p style={{ color: "var(--s-white)", fontWeight: 600, fontSize: 13, margin: 0 }}>{p.name}</p>
-                    <p className="s-label" style={{ color: "rgba(250,250,245,0.4)", fontSize: 10, letterSpacing: 1, margin: 0, marginTop: 2 }}>{p.purpose}</p>
+                    <p style={{ color: "rgba(250,250,245,0.55)", fontSize: 12, lineHeight: 1.5, margin: 0, marginTop: 4 }}>{p.purpose}</p>
                   </div>
                 ))}
               </div>
+              <p style={{ marginTop: 12 }}>We do not sell personal data. Fonts are served from our own servers, not from Google.</p>
             </Section>
 
             <Section title="05 / YOUR RIGHTS">
@@ -136,11 +146,19 @@ export default function PrivacyPolicy() {
             </Section>
 
             <Section title="07 / COOKIES">
-              <p>We use a small number of essential cookies to keep you signed in and operate checkout. We do not use third-party advertising or tracking cookies. Analytics is server-side and aggregated.</p>
+              <ul style={{ paddingLeft: 20, listStyle: "disc", display: "flex", flexDirection: "column", gap: 8 }}>
+                <li><strong style={{ color: "var(--s-white)" }}>Essential</strong> &mdash; cookies that keep creators and customers signed in and make checkout work. These are always on.</li>
+                <li><strong style={{ color: "var(--s-white)" }}>Affiliate attribution</strong> &mdash; if you arrive through a creator's affiliate link, a cookie remembers that link so the affiliate can be credited for a purchase.</li>
+                <li><strong style={{ color: "var(--s-white)" }}>On your device</strong> &mdash; we remember your theme, cart, age confirmation and this consent choice in your browser's storage. Store analytics use a random ID that lasts only for the browser tab and is not shared with anyone.</li>
+                <li><strong style={{ color: "var(--s-white)" }}>Optional marketing analytics</strong> &mdash; the Analyio pixel on our home page loads only after you click Allow. It is off by default, and off whenever your browser sends a Global Privacy Control signal.</li>
+              </ul>
+              <p style={{ marginTop: 12 }}>
+                Change or withdraw your choice at any time with the <strong style={{ color: "var(--s-white)" }}>Cookie settings</strong> link in the footer. We do not use session recording, heatmaps or keystroke logging.
+              </p>
             </Section>
 
             <Section title="08 / CHILDREN">
-              <p>Sellisy is not intended for children under 16. We do not knowingly collect data from anyone under 16. If you believe a child has signed up, contact us and we'll delete the account.</p>
+              <p>Sellisy is not for children under 13. Before anyone creates an account, buys, subscribes to a newsletter or sends a message, we ask for their birth month and year. If the answer shows they are under 13, we refuse and keep nothing from the attempt. If you believe a child under 13 has still provided information, email <a href="mailto:privacy@sellisy.com" style={{ color: "var(--s-yellow)" }}>privacy@sellisy.com</a> and we will delete it.</p>
             </Section>
 
             <Section title="09 / CHANGES">

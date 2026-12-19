@@ -176,6 +176,7 @@ export function Footer({ promptForConsent = false }: { promptForConsent?: boolea
             <FooterLink href="mailto:hello@sellisy.com?subject=Press%20inquiry" testId="footer-link-press">Press</FooterLink>
             <FooterLink href="/privacy" testId="link-privacy">Privacy</FooterLink>
             <FooterLink href="/terms" testId="link-terms">Terms</FooterLink>
+            <FooterLink href="/dmca" testId="link-dmca">Copyright &amp; DMCA</FooterLink>
             <FooterLink href="/data-deletion" testId="link-data-deletion">Data deletion</FooterLink>
             <button
               type="button"

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { ReportCopyrightLink } from "@/components/report-copyright-link";
 import { privacyEmbedUrl } from "@/lib/video-embed";
 import { useRoute, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -598,6 +599,7 @@ export default function KbViewerPage() {
             <p className="text-muted-foreground">No pages available.</p>
           </div>
         )}
+        <ReportCopyrightLink />
       </main>
     </div>
   );

@@ -52,6 +52,7 @@ function staticRoutes(getCompetitorSlugs: () => string[], getArticleSlugs: () =>
     "/discover",
     "/privacy",
     "/terms",
+    "/dmca",
     "/data-deletion",
     "/about",
     "/vs",

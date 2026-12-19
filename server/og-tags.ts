@@ -524,6 +524,16 @@ export async function computeSeoForPath(pathOnly: string, canonical: string): Pr
     };
   }
 
+  // ── 2c-bis. Copyright / DMCA policy ───────────────────────────────
+  if (pathOnly === "/dmca") {
+    return {
+      title: "Copyright & DMCA Policy — Sellisy",
+      description: "How to report copyright infringement on Sellisy, send a counter-notice, and how repeat infringers are handled.",
+      canonical,
+      ogType: "website",
+    };
+  }
+
   // ── 2d. Terms of service ───────────────────────────────────────────
   if (pathOnly === "/terms") {
     return {

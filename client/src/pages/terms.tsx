@@ -51,7 +51,7 @@ export default function TermsOfService() {
               The agreement between you and Sellisy when you use our platform.
             </p>
             <p className="s-label" style={{ color: "rgba(250,250,245,0.3)", fontSize: 11, marginTop: 12, letterSpacing: 1 }}>
-              Last updated: April 30, 2026
+              Last updated: December 19, 2026
             </p>
           </div>
 
@@ -66,7 +66,8 @@ export default function TermsOfService() {
 
             <Section title="02 / WHO CAN USE SELLISY">
               <p>
-                You must be at least 16 years old. If you're using the Service on behalf of a business or organization,
+                You must be at least 13 years old to use the Service, and at least 18 (or the age of majority where
+                you live) to open a store, sell, or buy a paid plan. If you're using the Service on behalf of a business or organization,
                 you represent that you have authority to bind that entity to these Terms.
               </p>
               <p style={{ marginTop: 12 }}>
@@ -105,6 +106,13 @@ export default function TermsOfService() {
               <p>
                 Sellisy charges a flat monthly subscription based on your selected plan (Starter, Growth, Empire). All
                 fees are billed in advance and are non-refundable except where required by law.
+              </p>
+              <p style={{ marginTop: 12 }}>
+                <strong style={{ color: "var(--s-white)" }}>Automatic renewal.</strong> Paid plans, and any membership a
+                creator sells, renew automatically at the stated price each billing period until cancelled. The price,
+                billing period and how to cancel are shown before you subscribe and repeated in your confirmation email.
+                You can cancel online at any time: plans under Settings, then Plan &amp; billing; memberships in the
+                customer portal. Cancelling stops future charges and you keep access until the end of the paid period.
               </p>
               <p style={{ marginTop: 12 }}>
                 Payments to creators (from product sales) are routed through Stripe or PayPal &mdash; their terms apply
@@ -154,6 +162,12 @@ export default function TermsOfService() {
                 The Sellisy name, logo, platform code, and design are owned by Sellisy. You may not copy, scrape,
                 reverse-engineer, or create derivative works of the Service. Storefront templates we provide may be
                 used freely within the Service.
+              </p>
+              <p style={{ marginTop: 12 }}>
+                <strong style={{ color: "var(--s-white)" }}>Copyright complaints.</strong> You may only upload or sell
+                content you own or have the rights to. We respond to copyright notices and terminate the accounts of
+                repeat infringers as described in our{" "}
+                <a href="/dmca" style={{ color: "var(--s-yellow)", textDecoration: "underline" }}>Copyright &amp; DMCA Policy</a>.
               </p>
             </Section>
 

@@ -16,6 +16,7 @@ import ProductsPage from "../pages/products";
 import DiscoverPage from "../pages/discover";
 import PrivacyPage from "../pages/privacy";
 import TermsPage from "../pages/terms";
+import DmcaPage from "../pages/dmca";
 import DataDeletionPage from "../pages/data-deletion";
 import VersusPage from "../pages/versus";
 import AboutPage from "../pages/about";
@@ -45,6 +46,7 @@ function MarketingSwitch() {
       <Route path="/blog" component={BlogIndexPage} />
       <Route path="/privacy" component={PrivacyPage} />
       <Route path="/terms" component={TermsPage} />
+      <Route path="/dmca" component={DmcaPage} />
       <Route path="/data-deletion" component={DataDeletionPage} />
     </Switch>
   );

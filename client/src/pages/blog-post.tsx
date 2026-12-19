@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ReportCopyrightLink } from "@/components/report-copyright-link";
 import { useRoute, Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -362,6 +363,7 @@ export default function BlogPostPage({ params: propParams }: { params?: { slug: 
           </div>
         </section>
       )}
+      <ReportCopyrightLink />
     </div>
   );
 }
