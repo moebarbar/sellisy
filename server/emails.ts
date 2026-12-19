@@ -1,5 +1,6 @@
 import { sendEmail } from './emailClient';
 import { sendMarketingEmail } from './lib/marketing-email';
+import { BUYER_CANCEL_HOW, SELLER_CANCEL_HOW, formatRenewalPrice, renewalTermsText, type RenewalInterval } from '@shared/renewal';
 
 // ═════════════════════════════════════════════════════════════════════════
 // EMAIL CLASSIFICATION (CAN-SPAM). Keep this table in sync with the code.
@@ -359,6 +360,56 @@ export async function sendSubscriptionPaymentFailedEmail(params: {
     buyerEmail,
     `Payment issue — ${sanitizeHeader(productTitle)}`,
     baseLayout(content, `Your ${sanitizeHeader(productTitle)} subscription payment didn't go through.`)
+  );
+}
+
+// TRANSACTIONAL — required by automatic-renewal law: after purchase, repeat
+// the renewal terms and how to cancel in a form the buyer can keep.
+export async function sendSubscriptionConfirmationEmail(params: {
+  buyerEmail: string;
+  storeName: string;
+  productTitle: string;
+  priceCents: number;
+  interval: RenewalInterval;
+  portalUrl: string;
+}) {
+  const { buyerEmail, storeName, productTitle, priceCents, interval, portalUrl } = params;
+  const terms = renewalTermsText({ priceCents, interval, cancelHow: BUYER_CANCEL_HOW });
+  const content = `
+    ${sectionHeading('Your subscription is active')}
+    ${bodyText(`You're subscribed to <strong>${escapeHtml(productTitle)}</strong> from <strong>${escapeHtml(storeName)}</strong>.`)}
+    <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:16px 20px;margin-bottom:20px;">
+      <p style="margin:0 0 6px;color:#111827;font-weight:700;font-size:14px;">Renewal terms</p>
+      <p style="margin:0;color:#374151;font-size:14px;line-height:1.6;">${escapeHtml(terms)}</p>
+    </div>
+    ${ctaButton('Manage or cancel your subscription', portalUrl)}`;
+  await sendEmail(
+    buyerEmail,
+    `Subscription confirmed: ${sanitizeHeader(productTitle)} (${formatRenewalPrice(priceCents, interval)})`,
+    baseLayout(content, `Renews automatically at ${formatRenewalPrice(priceCents, interval)} until you cancel.`),
+  );
+}
+
+// TRANSACTIONAL — same requirement, for a seller's own Sellisy plan.
+export async function sendPlanConfirmationEmail(params: {
+  email: string;
+  planLabel: string;
+  priceCents: number;
+}) {
+  const { email, planLabel, priceCents } = params;
+  const terms = renewalTermsText({ priceCents, interval: "month", cancelHow: SELLER_CANCEL_HOW });
+  const content = `
+    ${sectionHeading(`Your ${escapeHtml(planLabel)} plan is active`)}
+    ${bodyText(`Thanks for subscribing to ${BRAND_NAME} ${escapeHtml(planLabel)}.`)}
+    <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:16px 20px;margin-bottom:20px;">
+      <p style="margin:0 0 6px;color:#111827;font-weight:700;font-size:14px;">Renewal terms</p>
+      <p style="margin:0;color:#374151;font-size:14px;line-height:1.6;">${escapeHtml(terms)}</p>
+    </div>
+    ${ctaButton('Manage or cancel your plan', `${BRAND_URL}/dashboard/settings`)}`;
+  await sendEmail(
+    email,
+    `${BRAND_NAME} ${sanitizeHeader(planLabel)} plan confirmed (${formatRenewalPrice(priceCents, "month")})`,
+    baseLayout(content, `Renews automatically at ${formatRenewalPrice(priceCents, "month")} until you cancel.`),
   );
 }
 

@@ -77,6 +77,26 @@ export async function sendOrderCompletionEmails(orderId: string, baseUrl: string
       }
     }
 
+    // Automatic-renewal law: a subscription purchase gets its own confirmation
+    // repeating the price, interval, auto-renewal and how to cancel.
+    const subItem = items.find((i) => i.product.billingInterval);
+    if (subItem && store) {
+      try {
+        const { sendSubscriptionConfirmationEmail } = await import("./emails");
+        const { storePublicUrl } = await import("./lib/store-url");
+        await sendSubscriptionConfirmationEmail({
+          buyerEmail: order.buyerEmail,
+          storeName: store.name,
+          productTitle: emailItems[items.indexOf(subItem)].title,
+          priceCents: subItem.priceCents,
+          interval: subItem.product.billingInterval as "month" | "year",
+          portalUrl: storePublicUrl(store, baseUrl, "/portal"),
+        });
+      } catch (subErr) {
+        console.error("sendOrderCompletionEmails: subscription confirmation failed:", (subErr as Error).message);
+      }
+    }
+
     console.log("sendOrderCompletionEmails: emails sent for order:", orderId);
 
     // Queue the post-purchase follow-ups. Best-effort: a Redis outage must

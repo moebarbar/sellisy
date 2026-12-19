@@ -103,6 +103,16 @@ export class WebhookHandlers {
       case 'checkout.session.expired':
         await WebhookHandlers.handleCheckoutExpired(event.data.object);
         break;
+      case 'customer.subscription.deleted': {
+        // A seller's Sellisy plan has actually ended (cancelled at period end,
+        // or payment failed for good): return the account to the base tier.
+        const sub = event.data.object;
+        if (sub?.metadata?.sellisy_signup === 'true' && sub.metadata.sellisyUserId) {
+          await storage.updateUserPlan(sub.metadata.sellisyUserId, 'basic');
+          console.log(`[subscriptions] plan ended, user ${sub.metadata.sellisyUserId} returned to basic`);
+        }
+        break;
+      }
     }
   }
 
@@ -182,7 +192,18 @@ export class WebhookHandlers {
       const tier = (meta.planTier || 'basic') as PlanTier;
       await storage.updateUserPlan(user.id, tier);
 
-      console.log(`[subscriptions] Activated plan ${tier} for user ${user.email ?? user.id}`);
+      console.log(`[subscriptions] Activated plan ${tier} for user ${user.id}`);
+
+      // Automatic-renewal law: confirm the renewal terms and how to cancel.
+      if (user.email) {
+        try {
+          const { sendPlanConfirmationEmail } = await import('./emails');
+          const { PLAN_LABELS, PLAN_PRICES_CENTS } = await import('@shared/renewal');
+          await sendPlanConfirmationEmail({ email: user.email, planLabel: PLAN_LABELS[tier], priceCents: PLAN_PRICES_CENTS[tier] });
+        } catch (mailErr: any) {
+          console.error('[subscriptions] plan confirmation email failed:', mailErr?.message);
+        }
+      }
     } catch (error: any) {
       console.error('[subscriptions] Error activating plan from webhook:', error);
     }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { BUYER_CANCEL_HOW, renewalTermsText } from "@shared/renewal";
 import { useAgeGate } from "@/components/age-gate";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
@@ -95,6 +96,9 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
   // upsell to this checkout. Hidden for PWYW products (the multi-item
   // checkout path doesn't carry a PWYW override).
   const [bumpChecked, setBumpChecked] = useState(false);
+  // Subscriptions: the buyer must tick the renewal-terms box before subscribing.
+  const [renewalAccepted, setRenewalAccepted] = useState(false);
+  const [renewalError, setRenewalError] = useState(false);
   // Pay-what-you-want: dollar-string input the buyer can edit when the
   // product has pwywEnabled. Initialized once data loads (below).
   const [pwywPrice, setPwywPrice] = useState<string>("");
@@ -161,6 +165,11 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
   const { ensureAge } = useAgeGate();
   const handleBuy = async () => {
     if (!data) return;
+    const isSubscription = !!(data.product as any).billingInterval;
+    if (isSubscription && !renewalAccepted) {
+      setRenewalError(true);
+      return;
+    }
     const ageAttestation = await ensureAge();
     if (!ageAttestation) return; // under age / dismissed — send nothing
     const pwywEnabled = !!(data.product as any).pwywEnabled;
@@ -195,7 +204,7 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, ageAttestation }),
+        body: JSON.stringify({ ...body, ageAttestation, ...(isSubscription ? { acceptedRenewalTerms: true } : {}) }),
       });
       const result = await res.json();
       if (!res.ok) {
@@ -787,9 +796,26 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
                   </div>
 
                   {(product as any).billingInterval && (
-                    <p className="mt-3 text-xs" style={{ color: c.textTer }} data-testid="text-subscription-note">
-                      Renews every {(product as any).billingInterval}. Cancel anytime from your customer portal — access lasts until the end of the paid period.
-                    </p>
+                    <div className="mt-3" data-testid="text-subscription-note">
+                      <label className="flex items-start gap-2.5 text-xs cursor-pointer" style={{ color: c.textSec, lineHeight: 1.55 }}>
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-4 w-4 flex-shrink-0"
+                          checked={renewalAccepted}
+                          onChange={(e) => { setRenewalAccepted(e.target.checked); setRenewalError(false); }}
+                          data-testid="checkbox-renewal-consent"
+                        />
+                        <span>
+                          {renewalTermsText({ priceCents: product.priceCents, interval: (product as any).billingInterval, cancelHow: BUYER_CANCEL_HOW })}{" "}
+                          I agree to these terms.
+                        </span>
+                      </label>
+                      {renewalError && (
+                        <p className="mt-2 text-xs" style={{ color: "#ef4444" }} data-testid="text-renewal-required">
+                          Please tick the box to agree to the renewal terms before subscribing.
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   <div className="mt-5 flex items-center gap-6 flex-wrap">

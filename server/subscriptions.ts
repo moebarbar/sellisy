@@ -4,6 +4,8 @@ import rateLimit from "express-rate-limit";
 import { getUncachableStripeClient } from "./stripeClient";
 import { authStorage, isAuthenticated } from "./replit_integrations/auth";
 import type { PlanTier } from "@shared/schema";
+import { PLAN_LABELS, PLAN_PRICES_CENTS } from "@shared/renewal";
+import { audit } from "./audit";
 
 const PLAN_CONFIG: Record<string, { name: string; price: number; tier: PlanTier }> = {
   basic: { name: "Sellisy Starter", price: 900, tier: "basic" },
@@ -66,7 +68,40 @@ async function ensureStripePrices(): Promise<Record<string, string>> {
 
 const subscribeSchema = z.object({
   plan: z.enum(["basic", "pro", "max"]),
+  // Affirmative consent to the automatic-renewal terms shown beside the button.
+  acceptedRenewalTerms: z.literal(true, { errorMap: () => ({ message: "Please accept the renewal terms to continue." }) }),
 });
+
+/**
+ * The seller's live Sellisy-plan subscription, found by the user id that
+ * checkout stamps into the subscription's metadata. No local column needed.
+ * (Stripe's search index can lag about a minute behind a brand-new signup.)
+ */
+async function findPlanSubscription(userId: string) {
+  // The id is our own UUID, but never interpolate unchecked input into a query.
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(userId)) return null;
+  const stripe = await getUncachableStripeClient();
+  const found = await stripe.subscriptions.search({
+    query: `metadata['sellisyUserId']:'${userId}' AND metadata['sellisy_signup']:'true'`,
+    limit: 10,
+  });
+  return found.data.find((s) => ["active", "trialing", "past_due"].includes(s.status)) ?? null;
+}
+
+function describePlanSubscription(sub: any) {
+  const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
+  const tier = (sub.metadata?.planTier ?? "basic") as keyof typeof PLAN_PRICES_CENTS;
+  return {
+    active: true,
+    plan: tier,
+    planLabel: PLAN_LABELS[tier] ?? tier,
+    priceCents: PLAN_PRICES_CENTS[tier] ?? null,
+    interval: "month" as const,
+    status: sub.status as string,
+    cancelAtPeriodEnd: !!sub.cancel_at_period_end,
+    currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
+  };
+}
 
 const subscribeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -129,6 +164,38 @@ export function registerSubscriptionRoutes(app: Express) {
       return res.status(500).json({ message: "Failed to create checkout session" });
     }
   });
+
+  // ── Plan & billing: view, cancel, resume ────────────────────────────
+  // Automatic-renewal law requires cancelling to be as easy as signing up:
+  // one click, online, no email. Cancelling schedules the end at the close of
+  // the paid period (access continues until then) and can be undone.
+
+  app.get("/api/subscription", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const sub = await findPlanSubscription(req.sellisyUserId!);
+      if (!sub) return res.json({ active: false });
+      res.json(describePlanSubscription(sub));
+    } catch (error: any) {
+      console.error("[subscriptions] status error:", error?.message);
+      res.status(500).json({ message: "Could not load your plan." });
+    }
+  });
+
+  for (const action of ["cancel", "resume"] as const) {
+    app.post(`/api/subscription/${action}`, isAuthenticated, async (req: Request, res: Response) => {
+      try {
+        const sub = await findPlanSubscription(req.sellisyUserId!);
+        if (!sub) return res.status(404).json({ message: "You don't have an active paid plan." });
+        const stripe = await getUncachableStripeClient();
+        const updated = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: action === "cancel" });
+        audit({ event: "subscription.cancel_requested", details: `plan subscription ${action} by user ${req.sellisyUserId}` });
+        res.json(describePlanSubscription(updated));
+      } catch (error: any) {
+        console.error(`[subscriptions] ${action} error:`, error?.message);
+        res.status(500).json({ message: action === "cancel" ? "Could not cancel. Please try again." : "Could not resume. Please try again." });
+      }
+    });
+  }
 
   ensureStripePrices().catch((err) => {
     console.error("[subscriptions] Failed to initialize Stripe prices:", err.message);

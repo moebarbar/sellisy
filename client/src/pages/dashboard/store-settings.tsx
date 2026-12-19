@@ -22,6 +22,7 @@ import { NewsletterSettingsCard } from "@/components/dashboard/newsletter-settin
 import { TestimonialsSettingsCard } from "@/components/dashboard/testimonials-settings";
 import { FaqSettingsCard } from "@/components/dashboard/faq-settings";
 import { ReviewsSettingsCard } from "@/components/dashboard/reviews-settings";
+import { PlanBillingCard } from "@/components/dashboard/plan-billing-card";
 import { SectionOrderSettingsCard } from "@/components/dashboard/section-order-settings";
 import { ConversionSettingsCard } from "@/components/dashboard/conversion-settings";
 
@@ -385,6 +386,7 @@ export default function StoreSettingsPage() {
       <AboutSettingsCard />
       <TestimonialsSettingsCard />
       <ReviewsSettingsCard />
+      <PlanBillingCard />
       <FaqSettingsCard />
       <NewsletterSettingsCard />
       <ConversionSettingsCard />

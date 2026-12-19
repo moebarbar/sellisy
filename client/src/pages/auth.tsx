@@ -206,7 +206,12 @@ export default function AuthPage() {
     const pendingPlan = sessionStorage.getItem("pendingPlan");
     if (pendingPlan !== "basic" && pendingPlan !== "pro" && pendingPlan !== "max") return;
     sessionStorage.removeItem("pendingPlan");
-    apiRequest("POST", "/api/subscribe", { plan: pendingPlan })
+    // Only continue to checkout if the renewal terms were accepted on the
+    // pricing modal; otherwise send them back there to review them.
+    const consented = sessionStorage.getItem("pendingPlanConsent") === "1";
+    sessionStorage.removeItem("pendingPlanConsent");
+    if (!consented) { window.location.href = "/#pricing"; return; }
+    apiRequest("POST", "/api/subscribe", { plan: pendingPlan, acceptedRenewalTerms: true })
       .then(r => r.json())
       .then(data => {
         if (data.url) window.location.href = data.url;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PLAN_PRICES_CENTS, SELLER_CANCEL_HOW, renewalTermsText } from "@shared/renewal";
 import { useUser } from "@clerk/react";
 import { Loader2, X, ArrowRight, Lock } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
@@ -15,14 +16,35 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
   const { isLoaded, isSignedIn, user } = useUser();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Automatic-renewal consent: the box must be ticked before either button works.
+  const [accepted, setAccepted] = useState(false);
 
   const info = PLANS[plan];
+  const consentBlock = (
+    <label
+      style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer", fontFamily: "'DM Sans', sans-serif", fontSize: 12, lineHeight: 1.5, color: "rgba(250,250,245,0.75)" }}
+      data-testid="label-renewal-consent"
+    >
+      <input
+        type="checkbox"
+        checked={accepted}
+        onChange={(e) => setAccepted(e.target.checked)}
+        style={{ marginTop: 3, width: 16, height: 16, flexShrink: 0 }}
+        data-testid="checkbox-renewal-consent"
+      />
+      <span>
+        {renewalTermsText({ priceCents: PLAN_PRICES_CENTS[plan], interval: "month", cancelHow: SELLER_CANCEL_HOW })}{" "}
+        I agree to these terms and the <a href="/terms" target="_blank" rel="noopener" style={{ color: "var(--s-yellow)", textDecoration: "underline" }}>Terms of Service</a>.
+      </span>
+    </label>
+  );
 
   const handleSubscribe = async () => {
+    if (!accepted) return;
     setError("");
     setLoading(true);
     try {
-      const res = await apiRequest("POST", "/api/subscribe", { plan });
+      const res = await apiRequest("POST", "/api/subscribe", { plan, acceptedRenewalTerms: true });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
@@ -38,7 +60,10 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
 
   const goToAuth = () => {
     // Stash the chosen plan so /auth can hand it back after sign-in
+    if (!accepted) return;
     sessionStorage.setItem("pendingPlan", plan);
+    // The renewal terms were shown and accepted here, before sign-up.
+    sessionStorage.setItem("pendingPlanConsent", "1");
     window.location.href = "/auth";
   };
 
@@ -124,10 +149,13 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
                 You'll create an account first, then we'll bring you back to checkout.
               </p>
             </div>
+            {consentBlock}
             <button
               onClick={goToAuth}
+              disabled={!accepted}
               data-testid="button-go-to-auth"
               style={{
+                opacity: accepted ? 1 : 0.5,
                 padding: "14px 0",
                 borderRadius: 10,
                 background: "var(--s-yellow)",
@@ -138,7 +166,7 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
                 letterSpacing: 1,
                 fontWeight: 700,
                 border: "none",
-                cursor: "pointer",
+                cursor: accepted ? "pointer" : "not-allowed",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -185,9 +213,10 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
               </p>
             )}
 
+            {consentBlock}
             <button
               onClick={handleSubscribe}
-              disabled={loading}
+              disabled={loading || !accepted}
               data-testid="button-subscribe"
               style={{
                 padding: "14px 0",
@@ -200,8 +229,8 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
                 letterSpacing: 1,
                 fontWeight: 700,
                 border: "none",
-                cursor: loading ? "not-allowed" : "pointer",
-                opacity: loading ? 0.7 : 1,
+                cursor: loading || !accepted ? "not-allowed" : "pointer",
+                opacity: loading ? 0.7 : accepted ? 1 : 0.5,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -225,7 +254,7 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
               textAlign: "center",
               margin: 0,
             }}>
-              You'll be redirected to Stripe for secure payment. Cancel anytime.
+              You'll be redirected to Stripe for secure payment.
             </p>
           </div>
         )}

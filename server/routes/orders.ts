@@ -142,6 +142,8 @@ ordersRouter.post("/api/checkout", async (req, res) => {
     bundleId: z.string().optional(),
     items: z.array(z.object({ productId: z.string() })).optional(),
     buyerEmail: z.string().email().optional(),
+    // Affirmative consent to the automatic-renewal terms (subscriptions only).
+    acceptedRenewalTerms: z.boolean().optional(),
     couponCode: z.string().optional(),
     paymentMethod: z.enum(["stripe", "paypal"]).optional(),
   }).refine(d => d.productId || d.bundleId || (d.items && d.items.length > 0), { message: "productId, bundleId, or items required" });
@@ -252,6 +254,15 @@ ordersRouter.post("/api/checkout", async (req, res) => {
   // Subscription checkouts: Stripe-only, single product, no coupons (inline
   // recurring price_data can't take a one-off discount), price must be > 0.
   if (subscriptionInterval) {
+    // Automatic-renewal law: the buyer must have seen the terms and ticked
+    // the consent box on the product page. Quick-buy buttons don't show them,
+    // so those buyers are sent to the product page instead.
+    if (parsed.data.acceptedRenewalTerms !== true) {
+      return res.status(400).json({
+        code: "RENEWAL_CONSENT_REQUIRED",
+        message: "This is a subscription. Open the product page to review the renewal terms and subscribe.",
+      });
+    }
     if (parsed.data.couponCode) {
       return res.status(400).json({ message: "Coupon codes aren't supported on subscriptions yet" });
     }
