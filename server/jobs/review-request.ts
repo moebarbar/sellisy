@@ -69,6 +69,8 @@ export async function processReviewRequest(job: Job<ReviewRequestJobData>) {
 
   await sendReviewRequestEmail({
     buyerEmail: order.buyerEmail,
+    storeId: order.storeId,
+    baseUrl,
     storeName: store.name,
     productTitle: target.title,
     reviewUrl: `${storePublicUrl(store, baseUrl, `/product/${target.productId}`)}#reviews`,

@@ -20,12 +20,13 @@ import {
   divider,
   sectionHeading,
 } from "../emails";
-import { sendEmailStaggered } from "../emailClient";
+import { sendMarketingEmail } from "../lib/marketing-email";
 import { encryptPaymentSecret } from "../crypto/payment-secret";
 import {
   getUserId,
   getUserPlanTier,
   sanitizeStore,
+  getAppUrl,
 } from "./_helpers";
 
 export const storesRouter = Router();
@@ -537,20 +538,36 @@ storesRouter.post("/api/stores/:id/newsletter-campaigns/:campaignId/send", isAut
     }
   }).join("\n");
 
-  const html = baseLayout(
-    `${sectionHeading(campaign.subject)}\n${blocksHtml}`,
-    campaign.subject
-  );
-
-  // Send staggered to all subscribers
-  const emails = subscribers.map(s => ({ to: s.email, subject: campaign.subject, html }));
-  await sendEmailStaggered(emails);
+  // COMMERCIAL email: every recipient gets their own signed unsubscribe link,
+  // the List-Unsubscribe headers and our postal address, and the opt-out list
+  // is checked per recipient immediately before each send.
+  const baseUrl = getAppUrl(req);
+  let sent = 0;
+  for (let i = 0; i < subscribers.length; i++) {
+    try {
+      const result = await sendMarketingEmail({
+        to: subscribers[i].email,
+        storeId: store.id,
+        storeName: store.name,
+        baseUrl,
+        subject: campaign.subject,
+        render: (footer) => baseLayout(`${sectionHeading(campaign.subject)}\n${blocksHtml}`, campaign.subject, footer),
+      });
+      if (result === "skipped_no_address") {
+        return res.status(503).json({ message: "Newsletters can't be sent until the platform's postal address is configured." });
+      }
+      if (result === "sent") sent++;
+    } catch (err) {
+      console.error(`[newsletter] send ${i + 1} failed:`, (err as Error).message);
+    }
+    if (i < subscribers.length - 1) await new Promise((r) => setTimeout(r, 1500));
+  }
 
   await storage.updateCampaign(campaign.id, {
     status: "sent",
     sentAt: new Date(),
-    recipientCount: subscribers.length,
+    recipientCount: sent,
   });
 
-  res.json({ sent: subscribers.length });
+  res.json({ sent });
 });

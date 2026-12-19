@@ -176,7 +176,10 @@ app.post(
         } else if (eventType === 'spam' || eventType === 'complaint') {
           await storage.suppressEmail(email, 'complaint', ev.reason ?? null);
         } else if (eventType === 'unsubscribed' || eventType === 'unsubscribe') {
-          await storage.suppressEmail(email, 'unsubscribe', ev.reason ?? null);
+          // Provider-side unsubscribe = opt out of ALL stores' marketing, but
+          // keep transactional mail (receipts, downloads) flowing.
+          const { recordMarketingOptOut } = await import('./lib/marketing-email');
+          await recordMarketingOptOut(email, '');
         }
       }
       res.status(200).json({ received: true, count: events.length });

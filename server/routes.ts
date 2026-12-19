@@ -43,6 +43,7 @@ import {
 } from "./routes/_helpers";
 import { verifyUnsubscribeToken } from "./crypto/unsubscribe-token";
 import { refuseIfUnderAge } from "./lib/age-gate";
+import { clearMarketingOptOut, parseUnsubscribeQuery, recordMarketingOptOut } from "./lib/marketing-email";
 import { encryptPaymentSecret } from "./crypto/payment-secret";
 
 
@@ -97,6 +98,26 @@ export async function registerRoutes(
       return res.status(500).type("html").send(`<!doctype html><meta charset="utf-8"><title>Unsubscribe</title><body style="font-family:system-ui;text-align:center;padding:60px 20px;color:#374151;"><h1>Something went wrong.</h1><p>Please try again in a moment.</p></body>`);
     }
   };
+  // CAN-SPAM one-click unsubscribe for commercial email. GET = the link in the
+  // email body; POST = the mail client's native button (RFC 8058). Stateless:
+  // the signed query string is the authorization, so it works logged-out and
+  // never expires. Takes effect immediately.
+  const page = (title: string, body: string, status = 200) => (res: any) =>
+    res.status(status).type("html").send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><body style="font-family:system-ui;text-align:center;padding:60px 20px;color:#374151;"><h1>${title}</h1><p>${body}</p></body>`);
+  const marketingUnsubscribeHandler = async (req: any, res: any) => {
+    const parsed = parseUnsubscribeQuery(req.query);
+    if (!parsed) return page("That link is invalid.", "If you keep getting these emails, reply to one and we'll remove you.", 400)(res);
+    try {
+      await recordMarketingOptOut(parsed.email, parsed.storeId);
+      return page("You're unsubscribed.", "You won't receive marketing emails from this store anymore. Receipts and download links for your purchases will still arrive.")(res);
+    } catch (e) {
+      console.error("[unsubscribe] marketing opt-out failed:", (e as Error).message);
+      return page("Something went wrong.", "Please try again in a moment.", 500)(res);
+    }
+  };
+  app.get('/api/unsubscribe/marketing', marketingUnsubscribeHandler);
+  app.post('/api/unsubscribe/marketing', marketingUnsubscribeHandler);
+
   app.get('/api/unsubscribe/course-comments', unsubscribeHandler);
   app.post('/api/unsubscribe/course-comments', unsubscribeHandler);
 
@@ -979,6 +1000,8 @@ ${urls}</urlset>`;
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid email" });
 
+    // An explicit new subscribe overrides this store's earlier opt-out.
+    await clearMarketingOptOut(parsed.data.email, store.id);
     const existing = await storage.getNewsletterSubscriberByEmail(store.id, parsed.data.email);
     if (existing) return res.status(200).json({ message: "Already subscribed" });
 
@@ -993,6 +1016,8 @@ ${urls}</urlset>`;
       const { sendNewsletterWelcomeEmail } = await import("./emails");
       sendNewsletterWelcomeEmail({
         subscriberEmail: parsed.data.email,
+        storeId: store.id,
+        baseUrl: getAppUrl(req),
         storeName: store.name,
         storeUrl,
         tagline: store.tagline,

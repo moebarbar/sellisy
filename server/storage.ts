@@ -527,11 +527,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async isEmailSuppressed(email: string): Promise<boolean> {
-    const [row] = await db.select({ email: emailSuppression.email })
+    // HARD suppression only (bounce / complaint / manual). A marketing
+    // unsubscribe must not block receipts, download links or login emails —
+    // those are checked separately in lib/marketing-email.ts.
+    const [row] = await db.select({ email: emailSuppression.email, reason: emailSuppression.reason })
       .from(emailSuppression)
       .where(eq(emailSuppression.email, email.toLowerCase()))
       .limit(1);
-    return !!row;
+    return !!row && row.reason !== "unsubscribe";
   }
 
   async suppressEmail(email: string, reason: "bounce" | "complaint" | "unsubscribe" | "manual", detail?: string) {

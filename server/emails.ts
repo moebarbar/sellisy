@@ -1,4 +1,27 @@
 import { sendEmail } from './emailClient';
+import { sendMarketingEmail } from './lib/marketing-email';
+
+// ═════════════════════════════════════════════════════════════════════════
+// EMAIL CLASSIFICATION (CAN-SPAM). Keep this table in sync with the code.
+//
+// COMMERCIAL — must be sent with sendMarketingEmail() (opt-out check,
+// one-click unsubscribe link + headers, postal address):
+//   sendNewsletterWelcomeEmail    sendCartRecoveryEmail
+//   sendCrossSellEmail            sendReviewRequestEmail
+//   store newsletter campaigns    (routes/stores.ts)
+//
+// TRANSACTIONAL — sent with sendEmail(); exempt from the unsubscribe rules
+// ONLY while they stay free of promotional content. Do NOT add offers,
+// upsells or "you might also like" sections to any of these:
+//   sendOrderConfirmationEmail    sendDownloadLinkEmail
+//   sendLeadMagnetEmail           sendMagicLinkEmail
+//   sendSubscriptionConfirmationEmail / PaymentFailed / Ended
+//   sendPlanConfirmationEmail     sendNewOrderNotificationEmail
+//   sendWelcomeEmail              sendBrainReportEmail
+//   sendAffiliate*Email           sendCourseComment*Email
+//   sendGumroadMigrationEmail     agent replies (server/agents/deps.ts)
+// ═════════════════════════════════════════════════════════════════════════
+
 
 function sanitizeHeader(value: string): string {
   return value.replace(/[\r\n\0]/g, '');
@@ -18,7 +41,7 @@ const BRAND_COLOR = '#6366f1';
 const BRAND_NAME = 'Sellisy';
 const BRAND_URL = 'https://sellisy.com';
 
-export function baseLayout(content: string, preheader?: string) {
+export function baseLayout(content: string, preheader?: string, footerHtml?: string) {
   const preheaderHtml = preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}</div>`
     : '';
@@ -36,6 +59,7 @@ ${preheaderHtml}
 <tr><td style="padding:20px 32px;background:#f9fafb;border-top:1px solid #e5e7eb;">
 <p style="margin:0 0 4px;color:#9ca3af;font-size:12px;text-align:center;">Powered by <a href="${BRAND_URL}" style="color:${BRAND_COLOR};text-decoration:none;">${BRAND_NAME}</a> &mdash; Digital Product Storefronts</p>
 <p style="margin:0;color:#c0c4cc;font-size:11px;text-align:center;">You received this email because of your activity on a ${BRAND_NAME}-powered store.</p>
+${footerHtml ?? ''}
 </td></tr>
 </table>
 </td></tr>
@@ -203,8 +227,11 @@ export async function sendLeadMagnetEmail(params: {
 
 // ─── 3a-pre. NEWSLETTER WELCOME ─────────────────────────────────────
 
+// COMMERCIAL
 export async function sendNewsletterWelcomeEmail(params: {
   subscriberEmail: string;
+  storeId: string;
+  baseUrl: string;
   storeName: string;
   storeUrl: string;
   tagline?: string | null;
@@ -217,19 +244,25 @@ export async function sendNewsletterWelcomeEmail(params: {
     ${bodyText(`You're on the list. ${tagline ? escapeHtml(tagline) + " " : ""}You'll be the first to hear about new products, drops, and subscriber-only deals.`)}
     ${ctaButton('Browse the Store', storeUrl)}
     ${divider()}
-    <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">You're receiving this because you subscribed at ${safeStoreName}. Every email includes a one-click unsubscribe.</p>`;
+    <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">You're receiving this because you subscribed at ${safeStoreName}.</p>`;
 
-  await sendEmail(
-    subscriberEmail,
-    `Welcome to ${sanitizeHeader(storeName)}`,
-    baseLayout(content, `You're subscribed to ${sanitizeHeader(storeName)} — welcome aboard.`)
-  );
+  await sendMarketingEmail({
+    to: subscriberEmail,
+    storeId: params.storeId,
+    storeName,
+    baseUrl: params.baseUrl,
+    subject: `Welcome to ${sanitizeHeader(storeName)}`,
+    render: (footer) => baseLayout(content, `You're subscribed to ${sanitizeHeader(storeName)} — welcome aboard.`, footer),
+  });
 }
 
 // ─── 3a. ABANDONED CHECKOUT RECOVERY ────────────────────────────────
 
+// COMMERCIAL
 export async function sendCartRecoveryEmail(params: {
   buyerEmail: string;
+  storeId: string;
+  baseUrl: string;
   storeName: string;
   items: { title: string; priceCents: number }[];
   totalCents: number;
@@ -258,17 +291,23 @@ export async function sendCartRecoveryEmail(params: {
     ${divider()}
     <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">Instant delivery the moment payment completes. If you've changed your mind, just ignore this email.</p>`;
 
-  await sendEmail(
-    buyerEmail,
-    `Your ${sanitizeHeader(storeName)} order is waiting`,
-    baseLayout(content, `Complete your purchase from ${sanitizeHeader(storeName)} — your items are saved.`)
-  );
+  await sendMarketingEmail({
+    to: buyerEmail,
+    storeId: params.storeId,
+    storeName,
+    baseUrl: params.baseUrl,
+    subject: `Your ${sanitizeHeader(storeName)} order is waiting`,
+    render: (footer) => baseLayout(content, `Complete your purchase from ${sanitizeHeader(storeName)} — your items are saved.`, footer),
+  });
 }
 
 // ─── 3a-post. POST-PURCHASE CROSS-SELL ──────────────────────────────
 
+// COMMERCIAL
 export async function sendCrossSellEmail(params: {
   buyerEmail: string;
+  storeId: string;
+  baseUrl: string;
   storeName: string;
   purchasedTitle: string;
   recommendedTitle: string;
@@ -292,11 +331,14 @@ export async function sendCrossSellEmail(params: {
     ${divider()}
     <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">Recommended based on what buyers of ${escapeHtml(purchasedTitle)} pick up together.</p>`;
 
-  await sendEmail(
-    buyerEmail,
-    `Goes great with ${sanitizeHeader(purchasedTitle)}`,
-    baseLayout(content, `A hand-picked recommendation from ${sanitizeHeader(storeName)}.`)
-  );
+  await sendMarketingEmail({
+    to: buyerEmail,
+    storeId: params.storeId,
+    storeName,
+    baseUrl: params.baseUrl,
+    subject: `Goes great with ${sanitizeHeader(purchasedTitle)}`,
+    render: (footer) => baseLayout(content, `A hand-picked recommendation from ${sanitizeHeader(storeName)}.`, footer),
+  });
 }
 
 // ─── 3a-subs. SUBSCRIPTION LIFECYCLE ────────────────────────────────
@@ -373,8 +415,11 @@ export async function sendBrainReportEmail(params: {
 
 // ─── 3b. REVIEW REQUEST (post-purchase, delayed) ────────────────────
 
+// COMMERCIAL (treated as commercial to be safe: it solicits the buyer)
 export async function sendReviewRequestEmail(params: {
   buyerEmail: string;
+  storeId: string;
+  baseUrl: string;
   storeName: string;
   productTitle: string;
   reviewUrl: string;
@@ -390,11 +435,14 @@ export async function sendReviewRequestEmail(params: {
     ${divider()}
     <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">It takes under a minute — a star rating and a sentence is plenty.</p>`;
 
-  await sendEmail(
-    buyerEmail,
-    `How's ${sanitizeHeader(productTitle)} working out?`,
-    baseLayout(content, `Quick favor — leave a review for your purchase from ${sanitizeHeader(storeName)}.`)
-  );
+  await sendMarketingEmail({
+    to: buyerEmail,
+    storeId: params.storeId,
+    storeName,
+    baseUrl: params.baseUrl,
+    subject: `How's ${sanitizeHeader(productTitle)} working out?`,
+    render: (footer) => baseLayout(content, `Quick favor — leave a review for your purchase from ${sanitizeHeader(storeName)}.`, footer),
+  });
 }
 
 // ─── 4. NEW ORDER NOTIFICATION (to store owner) ─────────────────────

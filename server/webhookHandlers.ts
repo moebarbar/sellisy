@@ -150,6 +150,8 @@ export class WebhookHandlers {
       const { sendCartRecoveryEmail } = await import('./emails');
       await sendCartRecoveryEmail({
         buyerEmail: email,
+        storeId: store.id,
+        baseUrl,
         storeName: store.name,
         items: items.map((i) => ({ title: i.product.title, priceCents: i.priceCents })),
         totalCents: order.totalCents,

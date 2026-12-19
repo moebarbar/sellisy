@@ -82,6 +82,8 @@ export async function processPostPurchase(job: Job<PostPurchaseJobData>) {
 
     await sendCrossSellEmail({
       buyerEmail: order.buyerEmail,
+      storeId: order.storeId,
+      baseUrl,
       storeName: store.name,
       purchasedTitle: items[0].product.title,
       recommendedTitle: sp.customTitle || product.title,

@@ -1310,3 +1310,17 @@ export const agentActions = pgTable("agent_actions", {
   index("agent_actions_store_status_idx").on(t.storeId, t.status, t.createdAt),
 ]);
 export type AgentAction = typeof agentActions.$inferSelect;
+
+// Marketing opt-outs (CAN-SPAM). One row = "this address must not receive
+// commercial email from this store". storeId '' means every store on the
+// platform (e.g. an unsubscribe reported by the email provider). Separate
+// from email_suppression on purpose: opting out of marketing must never
+// block receipts, download links or login emails.
+export const marketingOptOuts = pgTable("marketing_opt_outs", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email", { length: 255 }).notNull(),
+  storeId: varchar("store_id", { length: 64 }).notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("marketing_opt_outs_email_store_idx").on(t.email, t.storeId),
+]);
