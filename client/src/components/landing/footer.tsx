@@ -1,4 +1,6 @@
 import { COMPETITORS } from "@/data/competitors";
+import { ConsentBanner } from "@/components/consent-banner";
+import { openConsentSettings } from "@/lib/consent";
 
 // Multi-column footer modeled on Stripe / Linear / Vercel patterns.
 // Three rows:
@@ -35,7 +37,7 @@ const MAIL_LOGO = (
   </svg>
 );
 
-export function Footer() {
+export function Footer({ promptForConsent = false }: { promptForConsent?: boolean } = {}) {
   return (
     <footer
       data-testid="section-footer"
@@ -45,6 +47,7 @@ export function Footer() {
         position: "relative",
       }}
     >
+      <ConsentBanner autoPrompt={promptForConsent} />
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         {/* Row 1 — Brand block */}
         <div
@@ -174,6 +177,15 @@ export function Footer() {
             <FooterLink href="/privacy" testId="link-privacy">Privacy</FooterLink>
             <FooterLink href="/terms" testId="link-terms">Terms</FooterLink>
             <FooterLink href="/data-deletion" testId="link-data-deletion">Data deletion</FooterLink>
+            <button
+              type="button"
+              onClick={openConsentSettings}
+              data-testid="link-cookie-settings"
+              className="s-link-muted"
+              style={{ fontSize: 13, background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left" }}
+            >
+              Cookie settings
+            </button>
           </FooterColumn>
         </div>
 

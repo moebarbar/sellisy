@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { analyticsAllowed, onConsentChange } from "@/lib/consent";
 import { Navbar } from "@/components/landing/navbar";
 import { HeroSection } from "@/components/landing/hero-section";
 import { TickerBar } from "@/components/landing/ticker-bar";
@@ -44,17 +45,22 @@ export default function LandingPage() {
   // Analyio marketing-attribution pixel. Scoped to the landing page only —
   // dashboard and tenant storefronts deliberately don't fire it (different
   // audiences, different data, multi-tenant privacy concern).
+  //
+  // CONSENT-GATED: the script is injected only after the visitor explicitly
+  // allows analytics (lib/consent). No answer, a decline, or a Global Privacy
+  // Control signal all mean it never loads.
   useEffect(() => {
     const PIXEL_ID = "analyio-pixel";
-    if (document.getElementById(PIXEL_ID)) return; // already mounted (HMR / remount)
-    const s = document.createElement("script");
-    s.id = PIXEL_ID;
-    s.defer = true;
-    s.src = "https://app.analyio.com/pixel/XGaVcGsLGz7TqZSL";
-    document.head.appendChild(s);
-    // Intentionally no cleanup — once the visitor lands and the pixel
-    // records the session, removing the tag on unmount would just lose
-    // the engagement signal as they navigate within the SPA.
+    const load = () => {
+      if (!analyticsAllowed() || document.getElementById(PIXEL_ID)) return;
+      const s = document.createElement("script");
+      s.id = PIXEL_ID;
+      s.defer = true;
+      s.src = "https://app.analyio.com/pixel/XGaVcGsLGz7TqZSL";
+      document.head.appendChild(s);
+    };
+    load();
+    return onConsentChange(load);
   }, []);
 
   return (
@@ -88,7 +94,7 @@ export default function LandingPage() {
         <PricingSection />
       </div>
       <FinalCTA />
-      <Footer />
+      <Footer promptForConsent />
     </div>
   );
 }
