@@ -12,6 +12,7 @@
 // in server/index.ts and feed the email_suppression table.
 
 import { convert } from 'html-to-text';
+import { maskEmail, redactEmails } from './lib/redact';
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 const MAX_RETRIES = 3;
@@ -157,5 +158,6 @@ async function logEmailSend(to: string, subject: string, status: string, error?:
     }
   }
   const emoji = status === 'sent' ? '[OK]' : '[FAIL]';
-  console.log(`${emoji} Email ${status}: to=${to} subject="${subject}"${error ? ` error=${error}` : ''}`);
+  // Recipient is masked: full addresses stay in the email_logs table, not in log output.
+  console.log(`${emoji} Email ${status}: to=${maskEmail(to)} subject="${redactEmails(subject)}"${error ? ` error=${redactEmails(error)}` : ''}`);
 }

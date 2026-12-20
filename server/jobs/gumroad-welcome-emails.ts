@@ -1,4 +1,5 @@
 import type { Job } from 'bullmq';
+import { maskEmail } from '../lib/redact';
 import { eq, inArray, and, isNull } from 'drizzle-orm';
 import { db } from '../db';
 import {
@@ -171,7 +172,7 @@ export async function processGumroadWelcomeEmails(job: Job) {
       });
       sent++;
     } catch (err: any) {
-      console.error(`[gumroad-welcome-emails] failed to send to ${email}:`, err.message);
+      console.error(`[gumroad-welcome-emails] failed to send to ${maskEmail(email)}:`, err.message);
       failed++;
     }
   }

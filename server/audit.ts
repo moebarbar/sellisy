@@ -1,3 +1,4 @@
+import { maskEmail, redactEmails } from "./lib/redact";
 /**
  * Structured audit logger for security-relevant events.
  * Outputs JSON to stdout — compatible with any log aggregation system
@@ -65,6 +66,9 @@ export function audit(payload: AuditPayload): void {
     service: "sellisy",
     environment: process.env.NODE_ENV || "development",
     ...payload,
+    // Audit lines are shipped to log storage: never write a full email address.
+    ...(payload.email ? { email: maskEmail(payload.email) } : {}),
+    ...(payload.details ? { details: redactEmails(payload.details) } : {}),
   };
   // Use process.stdout directly to avoid any logger interception
   process.stdout.write(JSON.stringify(entry) + "\n");
