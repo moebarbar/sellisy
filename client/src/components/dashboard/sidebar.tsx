@@ -55,6 +55,7 @@ import {
   GraduationCap,
   BrainCircuit,
   Bot,
+  Layers3,
 } from "lucide-react";
 
 // Grouped IA — five labeled sections instead of one flat 16-item list.
@@ -81,6 +82,7 @@ const navGroups: { label: string | null; items: NavItem[] }[] = [
     label: "Content",
     items: [
       { title: "Courses", url: "/dashboard/courses", icon: GraduationCap },
+      { title: "Sublevels", url: "/dashboard/sublevels", icon: Layers3 },
       { title: "Content Creator", url: "/dashboard/content-creator", icon: PenTool },
       { title: "Blog", url: "/dashboard/blog", icon: FileText },
     ],

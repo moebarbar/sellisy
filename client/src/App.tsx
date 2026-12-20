@@ -27,6 +27,7 @@ const OrdersPage = lazy(() => import("@/pages/dashboard/orders"));
 const LibraryPage = lazy(() => import("@/pages/dashboard/library"));
 const MyProductsPage = lazy(() => import("@/pages/dashboard/my-products"));
 const CoursesPage = lazy(() => import("@/pages/dashboard/courses"));
+const SublevelsPage = lazy(() => import("@/pages/dashboard/sublevels"));
 const StoreSettingsPage = lazy(() => import("@/pages/dashboard/store-settings"));
 const MarketingPlaybookPage = lazy(() => import("@/pages/dashboard/marketing-playbook"));
 const StrategyDetailPage = lazy(() => import("@/pages/dashboard/strategy-detail"));
@@ -56,6 +57,7 @@ const AccountPurchasesPage = lazy(() => import("@/pages/account/purchases"));
 const AccountPurchaseDetailPage = lazy(() => import("@/pages/account/purchase-detail"));
 const StorePortalPage = lazy(() => import("@/pages/store-portal"));
 const KbViewerPage = lazy(() => import("@/pages/kb-viewer"));
+const SublevelPlayerPage = lazy(() => import("@/pages/sublevel-player"));
 const BlogListingPage = lazy(() => import("@/pages/blog-listing"));
 const BlogPostPage = lazy(() => import("@/pages/blog-post"));
 const EmbedProductWidget = lazy(() => import("@/pages/embed-widget"));
@@ -238,6 +240,7 @@ function DashboardRouter() {
             <Route path="/dashboard/library" component={LibraryPage} />
             <Route path="/dashboard/my-products" component={MyProductsPage} />
             <Route path="/dashboard/courses" component={CoursesPage} />
+            <Route path="/dashboard/sublevels" component={SublevelsPage} />
             <Route path="/dashboard/settings" component={StoreSettingsPage} />
             <Route path="/dashboard/marketing/:strategyId" component={StrategyDetailPage} />
             <Route path="/dashboard/marketing" component={MarketingPlaybookPage} />
@@ -294,6 +297,7 @@ function CustomDomainRouter() {
           <Route path="/checkout/success" component={CheckoutSuccessPage} />
           <Route path="/claim/success" component={ClaimSuccessPage} />
           <Route path="/kb/:id" component={KbViewerPage} />
+          <Route path="/play/:id" component={SublevelPlayerPage} />
           <Route path="/account" component={AccountLoginPage} />
           <Route path="/account/verify" component={AccountVerifyPage} />
           <Route path="/account/purchases" component={AccountPurchasesPage} />
@@ -351,6 +355,7 @@ function Router() {
               <Route path="/course/:token/:productId" component={CoursePlayerPage} />
               <Route path="/s/:slug" component={StorefrontPage} />
               <Route path="/kb/:id" component={KbViewerPage} />
+              <Route path="/play/:id" component={SublevelPlayerPage} />
               <Route path="/checkout/success" component={CheckoutSuccessPage} />
               <Route path="/claim/success" component={ClaimSuccessPage} />
               <Route component={NotFound} />

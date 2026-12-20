@@ -1328,3 +1328,39 @@ export const marketingOptOuts = pgTable("marketing_opt_outs", {
 }, (t) => [
   uniqueIndex("marketing_opt_outs_email_store_idx").on(t.email, t.storeId),
 ]);
+
+// ────────────────────────────── Sublevels ──────────────────────────────
+// Interactive products (see shared/sublevel.ts for the spec format).
+export const sublevels = pgTable("sublevels", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  status: varchar("status", { length: 12 }).notNull().default("draft"), // draft | published
+  spec: jsonb("spec").$type<import("./sublevel").SublevelSpec>().notNull(),
+  // Hard monthly cap on what learners' AI reviews may cost this Sublevel, in
+  // cents. Spend is tracked in micro-dollars for the period YYYY-MM.
+  aiBudgetCents: integer("ai_budget_cents").notNull().default(300),
+  aiSpendMicros: integer("ai_spend_micros").notNull().default(0),
+  aiSpendPeriod: varchar("ai_spend_period", { length: 7 }).notNull().default(""),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at"),
+}, (t) => [
+  index("sublevels_store_idx").on(t.storeId, t.createdAt),
+]);
+export type Sublevel = typeof sublevels.$inferSelect;
+
+// One learner's progress. playerKey is a random id kept in the learner's
+// browser: no account and no personal data are needed to play.
+export const sublevelProgress = pgTable("sublevel_progress", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  sublevelId: varchar("sublevel_id", { length: 64 }).notNull(),
+  playerKey: varchar("player_key", { length: 64 }).notNull(),
+  completed: jsonb("completed").$type<string[]>().notNull().default([]),
+  aiCalls: integer("ai_calls").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("sublevel_progress_player_idx").on(t.sublevelId, t.playerKey),
+]);
