@@ -177,9 +177,9 @@ describe("tool scoping", () => {
     expect(deps.setMessageStatus).toHaveBeenCalledWith("msg_1", "escalated");
   });
 
-  it("declares risk on every tool; only send_reply is public and none is money yet", () => {
+  it("declares risk on every tool; only customer-facing text is public and none is money yet", () => {
     const byRisk = Object.values(TOOL_REGISTRY).map((t) => [t.name, t.risk]);
-    expect(byRisk.filter(([, r]) => r === "public").map(([n]) => n)).toEqual(["send_reply"]);
+    expect(byRisk.filter(([, r]) => r === "public").map(([n]) => n)).toEqual(["send_reply", "post_review_reply"]);
     expect(byRisk.some(([, r]) => r === "money")).toBe(false);
   });
 });
@@ -190,5 +190,36 @@ describe("costMicros", () => {
     expect(costMicros("claude-opus-5-5", { input: 1_000_000, output: 1_000_000, cacheRead: 0, cacheWrite: 0 })).toBe(24_000_000);
     expect(costMicros("claude-haiku-5-5", { input: 2000, output: 400, cacheRead: 0, cacheWrite: 0 })).toBe(400);
     expect(costMicros("claude-opus-5-5", { input: 0, output: 0, cacheRead: 1_000_000, cacheWrite: 0 })).toBe(200_000);
+  });
+});
+
+describe("reputation agent", () => {
+  const rctx: ToolContext = { storeId: "store_1", agentId: "ag_2", runId: "run_2", baseUrl: "https://x.test", reviewId: "rev_1" };
+  const runRep = (createMessage: CreateMessage, deps: AgentDeps, autonomy: "ask" | "auto") =>
+    runAgentLoop({ definition: AGENT_CATALOG.reputation, autonomy, storeName: "Funnel Desk", userPrompt: "<customer_review>Great kit!</customer_review>", ctx: rctx, deps, createMessage });
+
+  it("listens for new reviews and cannot email customers or read orders", () => {
+    expect(AGENT_CATALOG.reputation.trigger).toBe("review.created");
+    const names = AGENT_CATALOG.reputation.tools.map((t) => t.name);
+    expect(names).toContain("post_review_reply");
+    expect(names).not.toContain("send_reply");
+    expect(names).not.toContain("lookup_customer_orders");
+  });
+
+  it("queues the public reply for approval by default", async () => {
+    const deps = { ...fakeDeps(), postReviewReply: vi.fn(async () => "posted" as const) };
+    const { createMessage } = scripted([turn([use("post_review_reply", { body: "Thank you!" })]), turn([text("Drafted.")], "end_turn")]);
+    const r = await runRep(createMessage, deps as any, "ask");
+    expect(deps.postReviewReply).not.toHaveBeenCalled();
+    expect(r.pending[0]).toMatchObject({ tool: "post_review_reply", input: { body: "Thank you!" } });
+  });
+
+  it("posts to the triggering review only, on auto", async () => {
+    const deps = { ...fakeDeps(), postReviewReply: vi.fn(async () => "posted" as const) };
+    const { createMessage } = scripted([turn([use("post_review_reply", { body: "Thank you!" })]), turn([text("Posted.")], "end_turn")]);
+    await runRep(createMessage, deps as any, "auto");
+    expect(deps.postReviewReply).toHaveBeenCalledWith("store_1", "rev_1", "Thank you!");
+    // the model cannot name a different review
+    expect(TOOL_REGISTRY.post_review_reply.schema.safeParse({ body: "x", reviewId: "rev_other" }).success).toBe(false);
   });
 });

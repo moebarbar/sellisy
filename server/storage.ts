@@ -890,6 +890,8 @@ export class DatabaseStorage implements IStorage {
         rating: storeReviews.rating,
         title: storeReviews.title,
         content: storeReviews.content,
+        ownerReply: storeReviews.ownerReply,
+        ownerReplyAt: storeReviews.ownerReplyAt,
         createdAt: storeReviews.createdAt,
         customerName: customers.name,
       })

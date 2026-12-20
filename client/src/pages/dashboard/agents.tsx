@@ -91,7 +91,7 @@ function AgentCard({ agent, storeId }: { agent: AgentRow; storeId: string }) {
       <CardContent className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label>Customer replies</Label>
+            <Label>Messages it writes in your name</Label>
             <Select value={autonomy} onValueChange={(v) => setAutonomy(v as "ask" | "auto")}>
               <SelectTrigger data-testid="select-agent-autonomy"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -99,7 +99,7 @@ function AgentCard({ agent, storeId }: { agent: AgentRow; storeId: string }) {
                 <SelectItem value="auto">Send automatically</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">Refund and billing requests are always handed to you.</p>
+            <p className="text-xs text-muted-foreground">Anything involving money is always handed to you.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`budget-${agent.kind}`}>Monthly AI budget (USD)</Label>
@@ -275,7 +275,7 @@ export default function AgentsPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           {runsQ.isLoading ? <Skeleton className="h-24 w-full" /> : (runsQ.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No runs yet. Turn the support agent on, then send a test message from your storefront's contact form.</p>
+            <p className="text-sm text-muted-foreground">No runs yet. Turn an agent on, then send a test message from your storefront's Contact button or leave a test review.</p>
           ) : (
             runsQ.data!.map((r) => <RunRow key={r.id} run={r} />)
           )}

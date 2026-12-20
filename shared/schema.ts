@@ -840,6 +840,10 @@ export const storeReviews = pgTable("store_reviews", {
   rating: integer("rating").notNull(),
   title: text("title"),
   content: text("content").notNull(),
+  // The store's public reply, shown under the review (written by the owner
+  // or drafted by the reputation agent and approved).
+  ownerReply: text("owner_reply"),
+  ownerReplyAt: timestamp("owner_reply_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => [
   uniqueIndex("store_reviews_customer_product_idx").on(t.customerId, t.productId),

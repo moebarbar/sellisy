@@ -33,6 +33,8 @@ export interface ToolContext {
   /** The customer whose message triggered the run (if any). */
   customerEmail?: string;
   messageId?: string;
+  /** The review that triggered the run (reputation agent). */
+  reviewId?: string;
 }
 
 /** Side-effecting services, injected so the loop is testable without a DB. */
@@ -44,6 +46,7 @@ export interface AgentDeps {
   sendCustomerReply(storeId: string, to: string, subject: string, body: string): Promise<void>;
   setMessageStatus(messageId: string, status: "replied" | "escalated"): Promise<void>;
   notifyOwner(storeId: string, subject: string, body: string): Promise<void>;
+  postReviewReply(storeId: string, reviewId: string, body: string): Promise<"posted" | "not_found">;
 }
 
 export interface AgentTool<I = any> {

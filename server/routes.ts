@@ -1112,6 +1112,11 @@ ${urls}</urlset>`;
       ...parsed.data,
     });
     res.status(201).json(review);
+
+    // Wake the reputation agent (if the owner enabled it). Never blocks the review.
+    import("./agents/events")
+      .then(({ emitAgentEvent }) => emitAgentEvent(store.id, "review.created", review.id))
+      .catch((err) => console.error("[agents] review event failed:", err?.message));
   });
 
   app.delete("/api/storefront/:slug/reviews/:reviewId", async (req, res) => {

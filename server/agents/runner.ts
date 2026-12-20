@@ -1,7 +1,7 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db";
 import { storage } from "../storage";
-import { agentActions, agentRuns, agents, storeMessages } from "@shared/schema";
+import { agentActions, agentRuns, agents, storeMessages, storeReviews, products } from "@shared/schema";
 import { AGENT_CATALOG } from "./catalog";
 import { runAgentLoop, type CreateMessage } from "./loop";
 import { AGENT_MODEL, costMicros, createAnthropicMessage } from "./model";
@@ -66,6 +66,25 @@ export async function processAgentRun(
       `Customer name: ${msg.name || "not given"}\n\n` +
       `<customer_message>\n${msg.body}\n</customer_message>\n\n` +
       `Handle it according to your instructions.`;
+  } else if (run.triggerType === "review.created" && run.triggerRef) {
+    const [row] = await db
+      .select({ review: storeReviews, productTitle: products.title })
+      .from(storeReviews)
+      .leftJoin(products, eq(storeReviews.productId, products.id))
+      .where(eq(storeReviews.id, run.triggerRef));
+    if (!row || row.review.storeId !== run.storeId) {
+      return finish(runId, { status: "failed", error: "Triggering review not found." });
+    }
+    if (row.review.ownerReply) {
+      return finish(runId, { status: "completed", summary: "This review already has a reply." });
+    }
+    ctx.reviewId = row.review.id;
+    userPrompt =
+      `A customer left this review on the product "${row.productTitle ?? "unknown product"}".\n` +
+      `Rating: ${row.review.rating} out of 5\n` +
+      (row.review.title ? `Title: ${row.review.title}\n` : "") +
+      `\n<customer_review>\n${row.review.content}\n</customer_review>\n\n` +
+      `Handle it according to your instructions.`;
   } else {
     return finish(runId, { status: "failed", error: `Unsupported trigger: ${run.triggerType}` });
   }
@@ -92,7 +111,7 @@ export async function processAgentRun(
           storeId: run.storeId,
           tool: p.tool,
           input: p.input,
-          context: { customerEmail: ctx.customerEmail, messageId: ctx.messageId },
+          context: { customerEmail: ctx.customerEmail, messageId: ctx.messageId, reviewId: ctx.reviewId },
           preview: p.preview,
         })),
       );
@@ -143,10 +162,10 @@ export async function decideAgentAction(
       result = "This action is no longer valid.";
     } else {
       try {
-        const c = claimed.context as { customerEmail?: string; messageId?: string };
+        const c = claimed.context as { customerEmail?: string; messageId?: string; reviewId?: string };
         result = await tool.execute(
           parsed.data,
-          { storeId, agentId: claimed.agentId, runId: claimed.runId, baseUrl: baseUrl(), customerEmail: c.customerEmail, messageId: c.messageId },
+          { storeId, agentId: claimed.agentId, runId: claimed.runId, baseUrl: baseUrl(), customerEmail: c.customerEmail, messageId: c.messageId, reviewId: c.reviewId },
           deps,
         );
       } catch (err) {

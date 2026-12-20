@@ -12,6 +12,7 @@ type Review = {
   rating: number;
   title: string | null;
   content: string;
+  ownerReply?: string | null;
   createdAt: string;
   customerName: string;
 };
@@ -280,6 +281,12 @@ export function ProductReviews({
                   <p className="font-semibold text-sm mb-1" style={{ color: textColor }}>{r.title}</p>
                 )}
                 <p className="text-sm whitespace-pre-wrap" style={{ color: textColor }}>{r.content}</p>
+                {r.ownerReply && (
+                  <div className="mt-3 pl-3 text-sm" style={{ borderLeft: "2px solid currentColor", color: textColor, opacity: 0.85 }} data-testid={`text-review-reply-${r.id}`}>
+                    <p className="text-xs font-semibold mb-1">Reply from the store</p>
+                    <p className="whitespace-pre-wrap">{r.ownerReply}</p>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

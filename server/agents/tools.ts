@@ -102,7 +102,7 @@ export const escalateToOwner: AgentTool<{ reason: string; suggestedReply: string
     await deps.notifyOwner(
       ctx.storeId,
       "A customer message needs your attention",
-      `From: ${ctx.customerEmail ?? "unknown"}\n\nWhy the agent escalated: ${input.reason}` +
+      `${ctx.reviewId ? "About: a customer review" : `From: ${ctx.customerEmail ?? "unknown"}`}\n\nWhy the agent escalated: ${input.reason}` +
         (input.suggestedReply ? `\n\nSuggested reply:\n${input.suggestedReply}` : ""),
     );
     if (ctx.messageId) await deps.setMessageStatus(ctx.messageId, "escalated");
@@ -110,6 +110,21 @@ export const escalateToOwner: AgentTool<{ reason: string; suggestedReply: string
   },
 };
 
+export const postReviewReply: AgentTool<{ body: string }> = {
+  name: "post_review_reply",
+  description: "Publish the store's public reply under the review that triggered this run. Plain text, 1 to 4 sentences, visible to everyone on the product page. Call it at most once.",
+  risk: "public",
+  schema: z.object({ body: z.string().min(1).max(1200) }).strict(),
+  inputSchema: obj({ body: { type: "string", description: "The public reply text" } }, ["body"]),
+  preview: (i) => `Post this public reply to the review:\n\n${i.body}`,
+  async execute(input, ctx, deps) {
+    if (!ctx.reviewId) return "No review is attached to this run.";
+    // Scoped to the triggering review in this store; the model can't pick another.
+    const r = await deps.postReviewReply(ctx.storeId, ctx.reviewId, input.body);
+    return r === "posted" ? "The reply is now public under the review." : "That review no longer exists.";
+  },
+};
+
 export const TOOL_REGISTRY: Record<string, AgentTool> = Object.fromEntries(
-  [getStoreInfo, searchProducts, lookupCustomerOrders, resendDownloadLink, sendReply, escalateToOwner].map((t) => [t.name, t]),
+  [getStoreInfo, searchProducts, lookupCustomerOrders, resendDownloadLink, sendReply, escalateToOwner, postReviewReply].map((t) => [t.name, t]),
 );

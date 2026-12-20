@@ -3,7 +3,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
 import { storage } from "../storage";
 import { authStorage } from "../replit_integrations/auth/storage";
-import { orders, storeMessages } from "@shared/schema";
+import { orders, storeMessages, storeReviews } from "@shared/schema";
 import { sendEmail } from "../emailClient";
 import { baseLayout, sectionHeading, sendDownloadLinkEmail } from "../emails";
 import { storePublicUrl } from "../lib/store-url";
@@ -102,6 +102,15 @@ export const realAgentDeps: AgentDeps = {
 
   async setMessageStatus(messageId, status) {
     await db.update(storeMessages).set({ status }).where(eq(storeMessages.id, messageId));
+  },
+
+  async postReviewReply(storeId, reviewId, body) {
+    const updated = await db
+      .update(storeReviews)
+      .set({ ownerReply: body, ownerReplyAt: new Date() })
+      .where(and(eq(storeReviews.id, reviewId), eq(storeReviews.storeId, storeId)))
+      .returning({ id: storeReviews.id });
+    return updated.length > 0 ? "posted" : "not_found";
   },
 
   async notifyOwner(storeId, subject, body) {
