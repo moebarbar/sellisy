@@ -188,7 +188,7 @@ async function publishedSublevel(req: Request, res: Response): Promise<Sublevel 
 }
 
 /** Create-or-fetch a learner's progress row. Only called from POST actions. */
-async function getProgress(sublevelId: string, key: string) {
+export async function getProgress(sublevelId: string, key: string) {
   const [row] = await db
     .insert(sublevelProgress)
     .values({ sublevelId, playerKey: key })
@@ -198,7 +198,7 @@ async function getProgress(sublevelId: string, key: string) {
 }
 
 /** Atomic append: two completions landing at once can't overwrite each other. */
-async function markCompleted(progressId: string, blockId: string): Promise<string[]> {
+export async function markCompleted(progressId: string, blockId: string): Promise<string[]> {
   const [row] = await db
     .update(sublevelProgress)
     .set({
@@ -270,7 +270,7 @@ const RESERVE_MICROS = 20_000;
  *   - the learner's own cap (MAX_AI_CALLS_PER_PLAYER)
  * Returns an error message, or null when the call may proceed.
  */
-async function reserveAiCall(row: Sublevel, progressId: string): Promise<string | null> {
+export async function reserveAiCall(row: Sublevel, progressId: string): Promise<string | null> {
   if (platformAiPaused()) return "AI feedback is paused for today. Please try again tomorrow.";
   const period = currentPeriod();
   const spent = sql`(CASE WHEN ${sublevels.aiSpendPeriod} = ${period} THEN ${sublevels.aiSpendMicros} ELSE 0 END)`;
@@ -294,7 +294,7 @@ async function reserveAiCall(row: Sublevel, progressId: string): Promise<string 
 }
 
 /** Replace the reservation with what the call really cost. */
-async function settleSpend(sublevelId: string, actualMicros: number) {
+export async function settleSpend(sublevelId: string, actualMicros: number) {
   recordPlatformSpend(actualMicros);
   await db
     .update(sublevels)
@@ -303,7 +303,7 @@ async function settleSpend(sublevelId: string, actualMicros: number) {
 }
 
 /** The learner should not lose one of their reviews to an outage. */
-async function refundPlayerCall(progressId: string) {
+export async function refundPlayerCall(progressId: string) {
   await db.update(sublevelProgress).set({ aiCalls: sql`greatest(${sublevelProgress.aiCalls} - 1, 0)` }).where(eq(sublevelProgress.id, progressId));
 }
 
