@@ -292,7 +292,7 @@ export async function sendCartRecoveryEmail(params: {
     ${divider()}
     <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">Instant delivery the moment payment completes. If you've changed your mind, just ignore this email.</p>`;
 
-  await sendMarketingEmail({
+  return sendMarketingEmail({
     to: buyerEmail,
     storeId: params.storeId,
     storeName,

@@ -140,6 +140,12 @@ export default function CheckoutSuccessPage() {
         window.location.href = result.url;
         return;
       }
+      // A subscription upsell needs the renewal terms accepted on its own page;
+      // any other failure also lands there instead of doing nothing.
+      if (kind === "product") {
+        window.location.href = `${storeBasePath}/product/${id}`;
+        return;
+      }
       setUpsellBuying(null);
     } catch {
       setUpsellBuying(null);

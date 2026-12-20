@@ -21,7 +21,8 @@ import { db } from "../db";
 import { storage } from "../storage";
 import { isAuthenticated } from "../replit_integrations/auth";
 import { agentActions, agentRuns, agents, storeMessages } from "@shared/schema";
-import { getUserId } from "./_helpers";
+import { getUserId, getUserPlanTier } from "./_helpers";
+import { MAX_AGENT_BUDGET_CENTS, clampBudget } from "../lib/ai-limits";
 import { refuseIfUnderAge } from "../lib/age-gate";
 import { AGENT_CATALOG } from "../agents/catalog";
 import { emitAgentEvent } from "../agents/events";
@@ -55,8 +56,10 @@ agentsRouter.get("/api/stores/:id/agents", isAuthenticated, async (req, res) => 
     .where(and(eq(agentRuns.storeId, store.id), gte(agentRuns.createdAt, monthStart)))
     .groupBy(agentRuns.agentId);
 
+  const maxBudgetCents = MAX_AGENT_BUDGET_CENTS[await getUserPlanTier(getUserId(req))];
   res.json({
     model: AGENT_MODEL,
+    maxBudgetCents,
     agents: Object.values(AGENT_CATALOG).map((def) => {
       const row = rows.find((r) => r.kind === def.kind);
       const s = spend.find((x) => x.agentId === row?.id);
@@ -68,7 +71,7 @@ agentsRouter.get("/api/stores/:id/agents", isAuthenticated, async (req, res) => 
         enabled: row?.enabled ?? false,
         autonomy: row?.autonomy ?? "ask",
         instructions: row?.instructions ?? "",
-        monthlyBudgetCents: row?.monthlyBudgetCents ?? 500,
+        monthlyBudgetCents: Math.min(row?.monthlyBudgetCents ?? 500, maxBudgetCents),
         monthSpendMicros: s?.micros ?? 0,
         monthRuns: s?.runs ?? 0,
       };
@@ -91,10 +94,15 @@ agentsRouter.put("/api/stores/:id/agents/:kind", isAuthenticated, async (req, re
   const parsed = configSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "Invalid settings" });
 
+  // The ceiling comes from the seller's plan, not from the request: the
+  // platform pays for the AI, so a seller cannot raise their own limit.
+  const ceiling = MAX_AGENT_BUDGET_CENTS[await getUserPlanTier(getUserId(req))];
+  const data = { ...parsed.data };
+  if (data.monthlyBudgetCents != null) data.monthlyBudgetCents = clampBudget(data.monthlyBudgetCents, ceiling);
   const [row] = await db
     .insert(agents)
-    .values({ storeId: store.id, kind, ...parsed.data })
-    .onConflictDoUpdate({ target: [agents.storeId, agents.kind], set: { ...parsed.data, updatedAt: new Date() } })
+    .values({ storeId: store.id, kind, monthlyBudgetCents: Math.min(500, ceiling), ...data })
+    .onConflictDoUpdate({ target: [agents.storeId, agents.kind], set: { ...data, updatedAt: new Date() } })
     .returning();
   res.json(row);
 });
@@ -167,14 +175,24 @@ agentsRouter.post("/api/storefront/:slug/contact", contactLimiter, async (req, r
 
   // After the response: wake the support agent if the owner enabled one;
   // otherwise forward the message so it is never silently dropped.
+  const forward = () =>
+    realAgentDeps.notifyOwner(store.id, "New message from your storefront", `From: ${parsed.data.email}\n\n${parsed.data.message.trim()}`);
   try {
+    // Per-STORE flood guard (the per-IP limiter above can be spread across
+    // addresses): past 30 messages an hour, messages are still saved to the
+    // inbox but trigger neither AI runs nor emails to the owner.
+    const [recent] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(storeMessages)
+      .where(and(eq(storeMessages.storeId, store.id), gte(storeMessages.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
+    if ((recent?.n ?? 0) > 30) return;
+
     const [support] = await db.select().from(agents).where(and(eq(agents.storeId, store.id), eq(agents.kind, "support"), eq(agents.enabled, true)));
-    if (support) {
-      await emitAgentEvent(store.id, "customer.message_received", msg.id);
-    } else {
-      await realAgentDeps.notifyOwner(store.id, "New message from your storefront", `From: ${parsed.data.email}\n\n${parsed.data.message.trim()}`);
-    }
+    if (support) await emitAgentEvent(store.id, "customer.message_received", msg.id);
+    else await forward();
   } catch (err) {
     console.error("[agents] contact dispatch failed:", (err as Error).message);
+    // The message must still reach the owner if the agent could not be started.
+    await forward().catch(() => {});
   }
 });

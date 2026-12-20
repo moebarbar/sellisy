@@ -32,7 +32,9 @@ export interface LoopResult {
   summary: string;
   usage: ModelUsage;
   /** "end" = finished normally; anything else is why it stopped early. */
-  stopped: "end" | "max_steps" | "refusal" | "max_tokens";
+  stopped: "end" | "max_steps" | "refusal" | "max_tokens" | "error";
+  /** Set when stopped === "error": the model call failed mid-run. */
+  errorMessage?: string;
 }
 
 export const QUEUED_RESULT =
@@ -74,7 +76,15 @@ export async function runAgentLoop(params: {
   let stopped: LoopResult["stopped"] = "max_steps";
 
   for (let step = 0; step < maxSteps; step++) {
-    const turn = await createMessage({ system, messages, tools });
+    // A failed model call must not discard what already happened: earlier
+    // steps may have had side effects (an email sent) and cost money. Stop
+    // and return the partial trace + usage so both are recorded.
+    let turn: ModelTurn;
+    try {
+      turn = await createMessage({ system, messages, tools });
+    } catch (err) {
+      return { steps, pending, summary, usage, stopped: "error", errorMessage: (err as Error).message };
+    }
     usage.input += turn.usage.input;
     usage.output += turn.usage.output;
     usage.cacheRead += turn.usage.cacheRead;

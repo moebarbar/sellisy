@@ -20,12 +20,12 @@ type Full = { id: string; title: string; description: string; status: "draft" | 
 const BLOCK_LABEL: Record<SublevelBlock["type"], string> = { lesson: "Lesson", quiz: "Quiz", lab: "AI-reviewed task", playground: "AI playground" };
 const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 
-function BlockEditor({ block, onChange, onRemove }: { block: SublevelBlock; onChange: (b: SublevelBlock) => void; onRemove: () => void }) {
+function BlockEditor({ block, onChange, onRemove, canRemove }: { block: SublevelBlock; onChange: (b: SublevelBlock) => void; onRemove: () => void; canRemove: boolean }) {
   return (
     <div className="space-y-2 rounded-md border p-3" data-testid={`editor-block-${block.id}`}>
       <div className="flex items-center justify-between">
         <Badge variant="secondary">{BLOCK_LABEL[block.type]}</Badge>
-        <Button size="icon" variant="ghost" onClick={onRemove} aria-label="Remove block"><Trash2 className="h-4 w-4" /></Button>
+        <Button size="icon" variant="ghost" onClick={onRemove} disabled={!canRemove} aria-label="Remove block" title={canRemove ? "Remove block" : "A level needs at least one block"}><Trash2 className="h-4 w-4" /></Button>
       </div>
       {block.type === "lesson" && (
         <>
@@ -54,7 +54,7 @@ function BlockEditor({ block, onChange, onRemove }: { block: SublevelBlock; onCh
       {block.type === "lab" && (
         <>
           <Textarea rows={3} value={block.task} onChange={(e) => onChange({ ...block, task: e.target.value })} aria-label="Task" />
-          <Label className="text-xs text-muted-foreground">What the AI checks, one criterion per line. Learners never see these.</Label>
+          <Label className="text-xs text-muted-foreground">What the AI checks, one criterion per line. Learners see which ones they met after each review.</Label>
           <Textarea rows={4} value={block.rubric.join("\n")} onChange={(e) => onChange({ ...block, rubric: e.target.value.split("\n") })} aria-label="Rubric" />
           <Input value={block.hint} placeholder="Hint (optional)" onChange={(e) => onChange({ ...block, hint: e.target.value })} aria-label="Hint" />
         </>
@@ -69,9 +69,9 @@ function BlockEditor({ block, onChange, onRemove }: { block: SublevelBlock; onCh
   );
 }
 
-function Editor({ id, onBack }: { id: string; onBack: () => void }) {
+function Editor({ id, storeId, onBack }: { id: string; storeId: string; onBack: () => void }) {
   const { toast } = useToast();
-  const { data, isLoading } = useQuery<Full>({ queryKey: ["/api/sublevels", id], queryFn: async () => (await apiRequest("GET", `/api/sublevels/${id}`)).json() });
+  const { data, isLoading, isError } = useQuery<Full>({ queryKey: ["/api/sublevels", id], queryFn: async () => (await apiRequest("GET", `/api/sublevels/${id}`)).json() });
   const [draft, setDraft] = useState<Full | null>(null);
   useEffect(() => { if (data) setDraft(data); }, [data]);
 
@@ -79,21 +79,43 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
     mutationFn: async (patch: Partial<Full>) => (await apiRequest("PUT", `/api/sublevels/${id}`, patch)).json(),
     onSuccess: (saved: Full) => {
       setDraft(saved);
-      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      // Keep the cached copy in step, or reopening this editor would show the
+      // pre-save version and the next save would overwrite the new one.
+      queryClient.setQueryData(["/api/sublevels", id], saved);
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", storeId, "sublevels"] });
       toast({ title: "Saved" });
     },
     onError: (e: Error) => toast({ title: "Couldn't save", description: e.message, variant: "destructive" }),
   });
 
+  if (isError) {
+    return (
+      <div className="space-y-3">
+        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="mr-1.5 h-4 w-4" /> All Sublevels</Button>
+        <p className="text-sm text-muted-foreground">This Sublevel couldn't be loaded. Go back and try again.</p>
+      </div>
+    );
+  }
   if (isLoading || !draft) return <Skeleton className="h-96 w-full" />;
   const playUrl = `${window.location.origin}/play/${draft.id}`;
   // Trim the line-based fields only when saving, so typing a new line works.
   const cleanSpec = (): SublevelSpec => ({
     levels: draft.spec.levels.map((l) => ({
       ...l,
-      blocks: l.blocks.map((b) => b.type === "quiz" ? { ...b, options: lines(b.options.join("\n")) } : b.type === "lab" ? { ...b, rubric: lines(b.rubric.join("\n")) } : b),
+      blocks: l.blocks.map((b) => {
+        if (b.type === "lab") return { ...b, rubric: lines(b.rubric.join("\n")) };
+        if (b.type !== "quiz") return b;
+        // Dropping blank option lines shifts the positions after them, so the
+        // correct-answer index must shift too or learners get graded wrong.
+        const kept = b.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
+        const answerIndex = kept.findIndex((x) => x.i === b.answerIndex);
+        return { ...b, options: kept.map((x) => x.o), answerIndex: answerIndex === -1 ? b.options.length : answerIndex };
+      }),
     })),
   });
+  // Everything on screen is saved together, whichever button is pressed, so
+  // publishing or unpublishing never throws away unsaved edits.
+  const allEdits = () => ({ title: draft.title, description: draft.description, aiBudgetCents: draft.aiBudgetCents, spec: cleanSpec() });
   const setLevel = (li: number, patch: Partial<SublevelSpec["levels"][number]>) =>
     setDraft({ ...draft, spec: { levels: draft.spec.levels.map((l, i) => (i === li ? { ...l, ...patch } : l)) } });
 
@@ -112,16 +134,16 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
           <div className="space-y-2"><Label htmlFor="sl-desc">Description</Label><Textarea id="sl-desc" rows={2} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={save.isPending} onClick={() => save.mutate({ title: draft.title, description: draft.description, aiBudgetCents: draft.aiBudgetCents, spec: cleanSpec() })} data-testid="button-sublevel-save">Save changes</Button>
+            <Button disabled={save.isPending} onClick={() => save.mutate(allEdits())} data-testid="button-sublevel-save">Save changes</Button>
             {draft.status === "published" ? (
-              <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate({ status: "draft" })}>Unpublish</Button>
+              <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate({ ...allEdits(), status: "draft" })}>Unpublish</Button>
             ) : (
-              <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate({ status: "published", spec: cleanSpec() })} data-testid="button-sublevel-publish">Save and publish</Button>
+              <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate({ ...allEdits(), status: "published" })} data-testid="button-sublevel-publish">Save and publish</Button>
             )}
             <Badge variant={draft.status === "published" ? "default" : "secondary"}>{draft.status}</Badge>
             {draft.status === "published" && (
               <>
-                <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(playUrl); toast({ title: "Link copied" }); }}><Copy className="mr-1.5 h-3.5 w-3.5" /> Copy link</Button>
+                <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(playUrl).then(() => toast({ title: "Link copied" }), () => toast({ title: "Couldn't copy", description: playUrl, variant: "destructive" }))}><Copy className="mr-1.5 h-3.5 w-3.5" /> Copy link</Button>
                 <a href={playUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm underline"><ExternalLink className="mr-1 h-3.5 w-3.5" /> Open</a>
               </>
             )}
@@ -139,7 +161,7 @@ function Editor({ id, onBack }: { id: string; onBack: () => void }) {
           <CardContent className="space-y-3">
             {level.blocks.map((b, bi) => (
               <BlockEditor
-                key={b.id} block={b}
+                key={b.id} block={b} canRemove={level.blocks.length > 1}
                 onChange={(nb) => setLevel(li, { blocks: level.blocks.map((x, i) => (i === bi ? nb : x)) })}
                 onRemove={() => level.blocks.length > 1 && setLevel(li, { blocks: level.blocks.filter((_, i) => i !== bi) })}
               />
@@ -180,7 +202,7 @@ export default function SublevelsPage() {
   if (!storesLoading && !storeId) {
     return <div className="p-6"><Card><CardContent className="py-16 text-center text-sm text-muted-foreground">Select a store first.</CardContent></Card></div>;
   }
-  if (editing) return <div className="p-6"><Editor id={editing} onBack={() => setEditing(null)} /></div>;
+  if (editing) return <div className="p-6"><Editor id={editing} storeId={storeId} onBack={() => setEditing(null)} /></div>;
 
   return (
     <div className="space-y-6 p-6">

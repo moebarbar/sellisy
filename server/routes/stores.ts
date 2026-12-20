@@ -12,7 +12,9 @@ import rateLimit from "express-rate-limit";
 
 import { storage } from "../storage";
 import { isAuthenticated } from "../replit_integrations/auth";
-import { PLAN_FEATURES } from "@shared/schema";
+import { PLAN_FEATURES, newsletterCampaigns } from "@shared/schema";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db";
 import {
   baseLayout,
   bodyText,
@@ -542,6 +544,18 @@ storesRouter.post("/api/stores/:id/newsletter-campaigns/:campaignId/send", isAut
   // the List-Unsubscribe headers and our postal address, and the opt-out list
   // is checked per recipient immediately before each send.
   const baseUrl = getAppUrl(req);
+
+  // Atomic claim: the campaign flips to "sent" BEFORE the first email, and
+  // only one request can win. A double click, a retry after a proxy timeout
+  // or a second tab can never send the campaign twice.
+  const claim = await db
+    .update(newsletterCampaigns)
+    .set({ status: "sent", sentAt: new Date() })
+    .where(and(eq(newsletterCampaigns.id, campaign.id), eq(newsletterCampaigns.status, "draft")))
+    .returning({ id: newsletterCampaigns.id });
+  if (claim.length === 0) return res.status(409).json({ message: "This campaign is already being sent." });
+  const release = () => db.update(newsletterCampaigns).set({ status: "draft", sentAt: null }).where(eq(newsletterCampaigns.id, campaign.id));
+
   let sent = 0;
   for (let i = 0; i < subscribers.length; i++) {
     try {
@@ -554,20 +568,25 @@ storesRouter.post("/api/stores/:id/newsletter-campaigns/:campaignId/send", isAut
         render: (footer) => baseLayout(`${sectionHeading(campaign.subject)}\n${blocksHtml}`, campaign.subject, footer),
       });
       if (result === "skipped_no_address") {
+        await release();
         return res.status(503).json({ message: "Newsletters can't be sent until the platform's postal address is configured." });
       }
-      if (result === "sent") sent++;
+      if (result !== "sent") continue; // opted out: no email went out, so no pause needed
+      sent++;
     } catch (err) {
       console.error(`[newsletter] send ${i + 1} failed:`, (err as Error).message);
+      continue;
     }
     if (i < subscribers.length - 1) await new Promise((r) => setTimeout(r, 1500));
   }
 
-  await storage.updateCampaign(campaign.id, {
-    status: "sent",
-    sentAt: new Date(),
-    recipientCount: sent,
-  });
+  // Nothing went out (every send failed, or everyone has unsubscribed): put
+  // it back to draft so it can be fixed and sent again.
+  if (sent === 0) {
+    await release();
+    return res.status(502).json({ message: "No emails could be sent. Nothing was delivered, and the campaign is still a draft." });
+  }
+  await storage.updateCampaign(campaign.id, { recipientCount: sent });
 
   res.json({ sent });
 });

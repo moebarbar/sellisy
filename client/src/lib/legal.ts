@@ -1,3 +1,5 @@
+import { isCustomDomain } from "@/lib/utils";
+
 // Legal contact details shown on the public policy pages.
 //
 // ┌─────────────────────────────────────────────────────────────────────────┐
@@ -24,7 +26,15 @@ export const DMCA_AGENT_REGISTERED = !!(DMCA_AGENT.name && DMCA_AGENT.address &&
 
 /** Where a "Report copyright infringement" link points. Pre-fills the page being reported. */
 export function reportCopyrightHref(url?: string): string {
-  return url ? `/dmca?url=${encodeURIComponent(url)}` : "/dmca";
+  return `${legalOrigin()}/dmca${url ? `?url=${encodeURIComponent(url)}` : ""}`;
+}
+
+/**
+ * Policy pages live on sellisy.com. A storefront on a seller's own domain has
+ * no /dmca, /privacy or /terms route, so links from there must be absolute.
+ */
+export function legalOrigin(): string {
+  return typeof window !== "undefined" && isCustomDomain() ? "https://sellisy.com" : "";
 }
 
 export const LEGAL_LAST_UPDATED = "December 19, 2026";

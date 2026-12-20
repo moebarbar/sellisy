@@ -77,7 +77,7 @@ const subscribeSchema = z.object({
  * checkout stamps into the subscription's metadata. No local column needed.
  * (Stripe's search index can lag about a minute behind a brand-new signup.)
  */
-async function findPlanSubscription(userId: string) {
+export async function findPlanSubscription(userId: string, excludeId?: string) {
   // The id is our own UUID, but never interpolate unchecked input into a query.
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(userId)) return null;
   const stripe = await getUncachableStripeClient();
@@ -85,7 +85,7 @@ async function findPlanSubscription(userId: string) {
     query: `metadata['sellisyUserId']:'${userId}' AND metadata['sellisy_signup']:'true'`,
     limit: 10,
   });
-  return found.data.find((s) => ["active", "trialing", "past_due"].includes(s.status)) ?? null;
+  return found.data.find((s) => s.id !== excludeId && ["active", "trialing", "past_due"].includes(s.status)) ?? null;
 }
 
 function describePlanSubscription(sub: any) {
@@ -113,6 +113,8 @@ const subscribeLimiter = rateLimit({
 
 export function registerSubscriptionRoutes(app: Express) {
   app.use("/api/subscribe", subscribeLimiter);
+  // Each of these calls Stripe; keep them from being hammered.
+  app.use("/api/subscription", rateLimit({ windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false }));
 
   app.post("/api/subscribe", isAuthenticated, async (req: Request, res: Response) => {
     try {
@@ -122,6 +124,12 @@ export function registerSubscriptionRoutes(app: Express) {
       }
 
       const { plan } = parsed.data;
+
+      // One plan at a time: a second subscription would bill twice and make
+      // "cancel" ambiguous.
+      if (await findPlanSubscription(req.sellisyUserId!)) {
+        return res.status(409).json({ message: "You already have a paid plan. Cancel it under Settings, then choose a new one." });
+      }
 
       const user = await authStorage.getUser(req.sellisyUserId!);
       if (!user) return res.status(404).json({ message: "User not found" });
@@ -188,7 +196,7 @@ export function registerSubscriptionRoutes(app: Express) {
         if (!sub) return res.status(404).json({ message: "You don't have an active paid plan." });
         const stripe = await getUncachableStripeClient();
         const updated = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: action === "cancel" });
-        audit({ event: "subscription.cancel_requested", details: `plan subscription ${action} by user ${req.sellisyUserId}` });
+        audit({ event: "subscription.cancel_requested", details: `plan subscription ${action === "cancel" ? "cancel requested" : "cancellation undone (resumed)"} by user ${req.sellisyUserId}` });
         res.json(describePlanSubscription(updated));
       } catch (error: any) {
         console.error(`[subscriptions] ${action} error:`, error?.message);

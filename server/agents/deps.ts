@@ -3,7 +3,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
 import { storage } from "../storage";
 import { authStorage } from "../replit_integrations/auth/storage";
-import { orders, storeMessages, storeReviews } from "@shared/schema";
+import { downloadTokens, orders, storeMessages, storeReviews } from "@shared/schema";
 import { sendEmail } from "../emailClient";
 import { baseLayout, sectionHeading, sendDownloadLinkEmail } from "../emails";
 import { storePublicUrl } from "../lib/store-url";
@@ -77,6 +77,14 @@ export const realAgentDeps: AgentDeps = {
     ) {
       return "not_found";
     }
+    // At most one fresh link per order every 10 minutes, so the tool can't be
+    // used to flood a buyer's inbox.
+    const [recent] = await db
+      .select({ id: downloadTokens.id })
+      .from(downloadTokens)
+      .where(and(eq(downloadTokens.orderId, order.id), sql`${downloadTokens.createdAt} > now() - interval '10 minutes'`))
+      .limit(1);
+    if (recent) return "sent";
     const store = await storage.getStoreById(storeId);
     const tokenRaw = randomBytes(32).toString("hex");
     await storage.createDownloadToken({
@@ -108,7 +116,9 @@ export const realAgentDeps: AgentDeps = {
     const updated = await db
       .update(storeReviews)
       .set({ ownerReply: body, ownerReplyAt: new Date() })
-      .where(and(eq(storeReviews.id, reviewId), eq(storeReviews.storeId, storeId)))
+      // Never overwrite a reply that is already there (e.g. the owner wrote one
+      // while this draft was waiting for approval).
+      .where(and(eq(storeReviews.id, reviewId), eq(storeReviews.storeId, storeId), isNull(storeReviews.ownerReply)))
       .returning({ id: storeReviews.id });
     return updated.length > 0 ? "posted" : "not_found";
   },

@@ -1,4 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
+import rateLimit from "express-rate-limit";
 import { createServer, type Server } from "http";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
@@ -44,7 +45,7 @@ import {
 } from "./routes/_helpers";
 import { verifyUnsubscribeToken } from "./crypto/unsubscribe-token";
 import { refuseIfUnderAge } from "./lib/age-gate";
-import { clearMarketingOptOut, parseUnsubscribeQuery, recordMarketingOptOut } from "./lib/marketing-email";
+import { isMarketingOptedOut, parseUnsubscribeQuery, recordMarketingOptOut } from "./lib/marketing-email";
 import { encryptPaymentSecret } from "./crypto/payment-secret";
 
 
@@ -106,9 +107,23 @@ export async function registerRoutes(
   // never expires. Takes effect immediately.
   const page = (title: string, body: string, status = 200) => (res: any) =>
     res.status(status).type("html").send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><body style="font-family:system-ui;text-align:center;padding:60px 20px;color:#374151;"><h1>${title}</h1><p>${body}</p></body>`);
+  // Reviews can be deleted and re-posted; each post can wake an AI agent.
+  const reviewPostLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { message: "Too many reviews. Please try again later." } });
+
   const marketingUnsubscribeHandler = async (req: any, res: any) => {
     const parsed = parseUnsubscribeQuery(req.query);
     if (!parsed) return page("That link is invalid.", "If you keep getting these emails, reply to one and we'll remove you.", 400)(res);
+    // GET only shows a confirm button. Mail scanners and link previewers
+    // open every link in an email; if a GET unsubscribed, they would opt
+    // people out without their knowledge. The POST (this button, or the
+    // mail client's own one-click button) does the opt-out.
+    if (req.method === "GET") {
+      const action = String(req.originalUrl).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+      return page(
+        "Unsubscribe?",
+        `<form method="post" action="${action}"><button type="submit" style="font:inherit;padding:12px 28px;border-radius:8px;border:0;background:#111827;color:#fff;cursor:pointer">Yes, unsubscribe me</button></form>`,
+      )(res);
+    }
     try {
       await recordMarketingOptOut(parsed.email, parsed.storeId);
       return page("You're unsubscribed.", "You won't receive marketing emails from this store anymore. Receipts and download links for your purchases will still arrive.")(res);
@@ -1002,8 +1017,12 @@ ${urls}</urlset>`;
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid email" });
 
-    // An explicit new subscribe overrides this store's earlier opt-out.
-    await clearMarketingOptOut(parsed.data.email, store.id);
+    // An address that unsubscribed is NOT re-subscribed by a bare POST: anyone
+    // could type someone else's email here. It stays opted out (the response
+    // is the same either way, so this can't be used to probe an address).
+    if (await isMarketingOptedOut(parsed.data.email, store.id)) {
+      return res.status(200).json({ message: "Subscribed successfully" });
+    }
     const existing = await storage.getNewsletterSubscriberByEmail(store.id, parsed.data.email);
     if (existing) return res.status(200).json({ message: "Already subscribed" });
 
@@ -1061,7 +1080,7 @@ ${urls}</urlset>`;
   });
 
   // --- Buyer review routes ---
-  app.post("/api/storefront/:slug/reviews", async (req, res) => {
+  app.post("/api/storefront/:slug/reviews", reviewPostLimiter, async (req, res) => {
     const customerAuth = await getCustomerFromCookie(req);
     if (!customerAuth) return res.status(401).json({ message: "Not logged in" });
 
@@ -1072,8 +1091,8 @@ ${urls}</urlset>`;
     const schema = z.object({
       productId: z.string(),
       rating: z.number().int().min(1).max(5),
-      content: z.string().min(10),
-      title: z.string().optional(),
+      content: z.string().trim().min(10).max(4000),
+      title: z.string().trim().max(150).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.issues });

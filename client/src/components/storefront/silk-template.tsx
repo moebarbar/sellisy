@@ -93,6 +93,12 @@ export function SilkTemplate({ store, products, bundles }: { store: Store; produ
         body: JSON.stringify({ storeId: store.id, productId: product.id, ageAttestation }),
       });
       const data = await res.json();
+      if (data.code === "RENEWAL_CONSENT_REQUIRED") {
+        // Subscriptions are bought on the product page, where the renewal
+        // terms and consent box are shown.
+        window.location.href = `${basePath}/product/${product.id}`;
+        return;
+      }
       if (!res.ok) {
         setCheckoutError(data.message || "Something went wrong. Please try again.");
         return;

@@ -103,7 +103,7 @@ export const escalateToOwner: AgentTool<{ reason: string; suggestedReply: string
       ctx.storeId,
       "A customer message needs your attention",
       `${ctx.reviewId ? "About: a customer review" : `From: ${ctx.customerEmail ?? "unknown"}`}\n\nWhy the agent escalated: ${input.reason}` +
-        (input.suggestedReply ? `\n\nSuggested reply:\n${input.suggestedReply}` : ""),
+        (input.suggestedReply ? `\n\nSuggested reply (drafted by AI from the customer's own words; check it before sending):\n${input.suggestedReply}` : ""),
     );
     if (ctx.messageId) await deps.setMessageStatus(ctx.messageId, "escalated");
     return "The store owner has been notified and will follow up.";

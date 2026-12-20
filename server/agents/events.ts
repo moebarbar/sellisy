@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db";
 import { agentRuns, agents } from "@shared/schema";
 import { agentsForTrigger } from "./catalog";
@@ -12,6 +12,19 @@ import { agentsForTrigger } from "./catalog";
 export async function emitAgentEvent(storeId: string, type: string, ref?: string): Promise<void> {
   const kinds = agentsForTrigger(type).map((a) => a.kind);
   if (kinds.length === 0) return;
+
+  // Opportunistic cleanup of anything a crash or deploy left unfinished.
+  import("./runner").then(({ sweepStaleAgentWork }) => sweepStaleAgentWork()).catch(() => {});
+
+  // Per-store ceiling on agent runs (60 an hour), whatever the trigger.
+  const [recent] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(agentRuns)
+    .where(and(eq(agentRuns.storeId, storeId), gte(agentRuns.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
+  if ((recent?.n ?? 0) >= 60) {
+    console.warn(`[agents] store ${storeId} hit the hourly run ceiling; event ${type} not dispatched`);
+    return;
+  }
 
   const listening = (
     await db.select().from(agents).where(and(eq(agents.storeId, storeId), eq(agents.enabled, true)))

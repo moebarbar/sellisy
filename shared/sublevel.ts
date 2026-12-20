@@ -13,8 +13,10 @@ import { z } from "zod";
 // Quizzes and labs GATE progress: a level unlocks only when every quiz and lab
 // in the levels before it is done. Lessons and playgrounds never block.
 //
-// The full spec (answers, rubrics) stays on the server. The player only ever
-// receives toPublicSpec(), and all grading happens server-side.
+// The full spec (answers, rubrics) stays on the server. The player receives
+// toPublicSpec(), and all grading happens server-side. Note: an AI review
+// tells the learner which rubric criteria they met, so the criteria become
+// visible after a first attempt. Quiz answers are never sent.
 
 const id = z.string().min(1).max(40);
 const short = z.string().trim().min(1).max(300);

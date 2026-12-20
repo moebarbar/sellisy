@@ -164,3 +164,17 @@ schema deltas it can't disambiguate. Always:
 5. After first deploy, set `APP_URL` to the Railway-provided URL
 6. Configure third-party webhooks (Stripe, PayPal, SendGrid) per the sections above
 7. Run `npm run db:push` against the production DB to apply the schema
+
+## Compliance and AI (added December 2026)
+
+| Variable | Required | What it does |
+|---|---|---|
+| `SELLISY_POSTAL_ADDRESS` | **Yes, for any marketing email** | Physical postal address printed in every commercial email (CAN-SPAM). While empty, newsletters, cart recovery, cross-sell and review-request emails are not sent. Receipts and login emails are unaffected. |
+| `AGENT_MODEL` | No | Model behind store agents. Default `claude-opus-5-5`. Set `claude-haiku-5-5` for the lowest cost per run. |
+| `SUBLEVEL_MODEL` | No | Model for building Sublevels and reviewing learner answers. Falls back to `AGENT_MODEL`. |
+| `AGENT_EFFORT` | No | Reasoning effort for agents (`low` default). |
+| `PLATFORM_AI_DAILY_LIMIT_USD` | No | Safety breaker: when a server instance has spent this much on AI in one UTC day, all AI features pause until midnight. Default `50`. |
+
+Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`.
+
+Stripe: enable the `customer.subscription.deleted` event on the platform webhook endpoint, so an ended plan returns the account to the base tier.

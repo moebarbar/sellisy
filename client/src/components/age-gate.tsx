@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { legalOrigin } from "@/lib/legal";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { checkAgeAttestation, MIN_AGE, type AgeAttestation } from "@shared/age";
@@ -102,7 +102,7 @@ export function AgeScreenForm({
       <Button type="submit" className="w-full" disabled={!month || !year} data-testid="button-age-continue">{submitLabel}</Button>
       <p className="text-xs text-muted-foreground">
         We use this only to confirm eligibility and don't store your birth date. See our{" "}
-        <Link href="/privacy" className="underline">Privacy Policy</Link>.
+        <a href={`${legalOrigin()}/privacy`} target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>.
       </p>
     </form>
   );
@@ -131,19 +131,25 @@ const AgeGateContext = createContext<Ctx>({
 export function AgeGateProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const resolver = useRef<((a: AgeAttestation | null) => void) | null>(null);
+  const pending = useRef<Promise<AgeAttestation | null> | null>(null);
 
   const settle = (a: AgeAttestation | null) => {
     resolver.current?.(a);
     resolver.current = null;
+    pending.current = null;
   };
 
   const ensureAge = useCallback(async () => {
     const stored = readStored();
     if (stored) return stored;
-    return new Promise<AgeAttestation | null>((resolve) => {
+    // A second call while the dialog is open (fast double click, two forms)
+    // shares the same answer instead of orphaning the first caller.
+    if (pending.current) return pending.current;
+    pending.current = new Promise<AgeAttestation | null>((resolve) => {
       resolver.current = resolve;
       setOpen(true);
     });
+    return pending.current;
   }, []);
 
   return (

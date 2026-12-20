@@ -133,6 +133,9 @@ if (!process.env.PAYPAL_WEBHOOK_ID) {
 // a forged POST could suppress arbitrary buyer emails (bounce/complaint
 // entries silently block all future sends to that address).
 // Generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+if (!process.env.SELLISY_POSTAL_ADDRESS?.trim()) {
+  console.warn("[COMPLIANCE WARNING] SELLISY_POSTAL_ADDRESS is not set — ALL marketing email (newsletters, cart recovery, cross-sell, review requests) is blocked until it is. CAN-SPAM requires a physical postal address in every commercial email.");
+}
 if (!process.env.BREVO_WEBHOOK_TOKEN) {
   console.warn("[SECURITY WARNING] BREVO_WEBHOOK_TOKEN is not set — the email event webhook will reject all events with 503 until configured.");
 }

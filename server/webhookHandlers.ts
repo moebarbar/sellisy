@@ -108,8 +108,13 @@ export class WebhookHandlers {
         // or payment failed for good): return the account to the base tier.
         const sub = event.data.object;
         if (sub?.metadata?.sellisy_signup === 'true' && sub.metadata.sellisyUserId) {
-          await storage.updateUserPlan(sub.metadata.sellisyUserId, 'basic');
-          console.log(`[subscriptions] plan ended, user ${sub.metadata.sellisyUserId} returned to basic`);
+          // If they still pay for another plan (e.g. they upgraded and the old
+          // one just ended), keep that tier instead of downgrading them.
+          const { findPlanSubscription } = await import('./subscriptions');
+          const other = await findPlanSubscription(sub.metadata.sellisyUserId, sub.id).catch(() => null);
+          const tier = (other?.metadata?.planTier as PlanTier | undefined) ?? 'basic';
+          await storage.updateUserPlan(sub.metadata.sellisyUserId, tier);
+          console.log(`[subscriptions] plan ended, user ${sub.metadata.sellisyUserId} now on ${tier}`);
         }
         break;
       }
@@ -158,7 +163,7 @@ export class WebhookHandlers {
       const recoverUrl = `${baseUrl}/api/checkout/recover/${orderId}/${makeRecoveryToken(orderId)}`;
 
       const { sendCartRecoveryEmail } = await import('./emails');
-      await sendCartRecoveryEmail({
+      const outcome = await sendCartRecoveryEmail({
         buyerEmail: email,
         storeId: store.id,
         baseUrl,
@@ -168,6 +173,16 @@ export class WebhookHandlers {
         recoverUrl,
       });
 
+      if (outcome !== 'sent') {
+        // Not sent (buyer opted out of marketing, or no postal address is
+        // configured). Release the claim only for the config case, so the
+        // email can go out once the address is set.
+        if (outcome === 'skipped_no_address') {
+          await db.update(orders).set({ recoveryEmailSentAt: null }).where(eq(orders.id, orderId));
+        }
+        console.log(`[recovery] order ${orderId}: recovery email not sent (${outcome})`);
+        return;
+      }
       audit({ event: 'webhook.received', details: `Recovery email sent for expired checkout ${orderId} (${email})` });
       console.log(`[recovery] sent recovery email for order ${orderId}`);
     } catch (error: any) {

@@ -223,3 +223,21 @@ describe("reputation agent", () => {
     expect(TOOL_REGISTRY.post_review_reply.schema.safeParse({ body: "x", reviewId: "rev_other" }).success).toBe(false);
   });
 });
+
+describe("agent loop: model failure mid-run", () => {
+  it("keeps the steps and the cost of what already happened", async () => {
+    const deps = fakeDeps();
+    let n = 0;
+    const createMessage: CreateMessage = async () => {
+      if (n++ === 0) return turn([use("send_reply", { subject: "Hi", body: "Answer." })]);
+      throw new Error("503 overloaded");
+    };
+    const r = await run(createMessage, deps, "auto");
+    expect(r.stopped).toBe("error");
+    expect(r.errorMessage).toContain("503");
+    // the email DID go out before the failure, and the trace says so
+    expect(deps.sendCustomerReply).toHaveBeenCalledOnce();
+    expect(r.steps.some((s) => s.type === "tool" && s.tool === "send_reply" && s.outcome === "executed")).toBe(true);
+    expect(r.usage.input).toBe(100);
+  });
+});

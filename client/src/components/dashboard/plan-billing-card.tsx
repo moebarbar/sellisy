@@ -18,7 +18,7 @@ type PlanStatus =
 export function PlanBillingCard() {
   const { toast } = useToast();
   const [confirming, setConfirming] = useState(false);
-  const { data, isLoading } = useQuery<PlanStatus>({ queryKey: ["/api/subscription"] });
+  const { data, isLoading, isError, refetch } = useQuery<PlanStatus>({ queryKey: ["/api/subscription"], retry: 1 });
 
   const act = useMutation({
     mutationFn: async (action: "cancel" | "resume") => (await apiRequest("POST", `/api/subscription/${action}`)).json(),
@@ -41,7 +41,14 @@ export function PlanBillingCard() {
       <CardContent className="space-y-3 text-sm">
         {isLoading ? (
           <Skeleton className="h-16 w-full" />
-        ) : !data?.active ? (
+        ) : isError || !data ? (
+          // Never show "no plan" when we simply could not find out: a paying
+          // customer must not be told they won't be charged.
+          <div className="space-y-2" data-testid="text-plan-error">
+            <p className="text-muted-foreground">We couldn't load your plan right now. If you have a paid plan, it is unchanged.</p>
+            <Button size="sm" variant="outline" onClick={() => refetch()}>Try again</Button>
+          </div>
+        ) : !data.active ? (
           <p className="text-muted-foreground" data-testid="text-no-plan">
             You don't have a paid plan, so there is nothing to cancel and you won't be charged. <a href="/#pricing" className="underline">See plans</a>
           </p>

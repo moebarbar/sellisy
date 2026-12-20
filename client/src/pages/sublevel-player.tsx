@@ -25,24 +25,29 @@ type PlayData = { id: string; title: string; description: string; storeName: str
 type Review = { score: number; passed: boolean; criteria: { criterion: string; met: boolean; note: string }[]; strengths: string[]; improvements: string[] };
 
 /** A random id kept in this browser so progress survives a reload. No account needed. */
+let sessionKey: string | null = null;
 function getPlayerKey(): string {
   const KEY = "sellisy_player_key";
   try {
-    let k = localStorage.getItem(KEY);
-    if (!k) {
-      k = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
-      localStorage.setItem(KEY, k);
-    }
-    return k;
-  } catch {
-    return "anon_player_key_0000000000";
-  }
+    const saved = localStorage.getItem(KEY);
+    if (saved) return saved;
+  } catch { /* storage blocked: fall through to a per-page id */ }
+  // Always a fresh random id. If it can't be saved, it lives for this page
+  // load only, so two visitors never share progress or AI allowance.
+  if (!sessionKey) sessionKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try { localStorage.setItem(KEY, sessionKey); } catch { /* fine */ }
+  return sessionKey;
+}
+
+/** Server errors carry the up-to-date AI allowance; keep it with the error. */
+class ApiError extends Error {
+  constructor(message: string, public aiCallsLeft?: number) { super(message); }
 }
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Something went wrong. Please try again.");
+  if (!res.ok) throw new ApiError(data.message || "Something went wrong. Please try again.", typeof data.aiCallsLeft === "number" ? data.aiCallsLeft : undefined);
   return data as T;
 }
 
@@ -86,7 +91,7 @@ function QuizBlock({ block, sid, player, done, onCompleted }: { block: Extract<P
   );
 }
 
-function LabBlock({ block, sid, player, done, aiLeft, onCompleted, onAiUsed }: { block: Extract<PublicBlock, { type: "lab" }>; sid: string; player: string; done: boolean; aiLeft: number; onCompleted: (c: string[]) => void; onAiUsed: () => void }) {
+function LabBlock({ block, sid, player, done, aiLeft, onCompleted, onAiUsed }: { block: Extract<PublicBlock, { type: "lab" }>; sid: string; player: string; done: boolean; aiLeft: number; onCompleted: (c: string[]) => void; onAiUsed: (left?: number) => void }) {
   const { ensureAge } = useAgeGate();
   const [text, setText] = useState("");
   const [review, setReview] = useState<Review | null>(null);
@@ -99,10 +104,13 @@ function LabBlock({ block, sid, player, done, aiLeft, onCompleted, onAiUsed }: {
     if (!ageAttestation) return;
     setBusy(true);
     try {
-      const r = await post<{ review: Review; completed: string[] }>(`/api/sublevels/${sid}/review`, { player, blockId: block.id, submission: text, ageAttestation });
-      setReview(r.review); onAiUsed();
+      const r = await post<{ review: Review; completed: string[]; aiCallsLeft: number }>(`/api/sublevels/${sid}/review`, { player, blockId: block.id, submission: text, ageAttestation });
+      setReview(r.review); onAiUsed(r.aiCallsLeft);
       if (r.review.passed) onCompleted(r.completed);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) {
+      setError((e as Error).message);
+      if (e instanceof ApiError && e.aiCallsLeft != null) onAiUsed(e.aiCallsLeft);
+    } finally { setBusy(false); }
   };
   return (
     <div style={{ ...cardStyle, borderColor: "rgba(255,60,172,0.35)" }} data-testid={`block-lab-${block.id}`}>
@@ -146,7 +154,7 @@ function LabBlock({ block, sid, player, done, aiLeft, onCompleted, onAiUsed }: {
   );
 }
 
-function PlaygroundBlock({ block, sid, player, aiLeft, onAiUsed }: { block: Extract<PublicBlock, { type: "playground" }>; sid: string; player: string; aiLeft: number; onAiUsed: () => void }) {
+function PlaygroundBlock({ block, sid, player, aiLeft, onAiUsed }: { block: Extract<PublicBlock, { type: "playground" }>; sid: string; player: string; aiLeft: number; onAiUsed: (left?: number) => void }) {
   const { ensureAge } = useAgeGate();
   const [prompt, setPrompt] = useState("");
   const [out, setOut] = useState<{ output: string; critique: string; tips: string[] } | null>(null);
@@ -158,9 +166,13 @@ function PlaygroundBlock({ block, sid, player, aiLeft, onAiUsed }: { block: Extr
     if (!ageAttestation) return;
     setBusy(true);
     try {
-      setOut(await post(`/api/sublevels/${sid}/playground`, { player, blockId: block.id, prompt, ageAttestation }));
-      onAiUsed();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+      const r = await post<{ output: string; critique: string; tips: string[]; aiCallsLeft: number }>(`/api/sublevels/${sid}/playground`, { player, blockId: block.id, prompt, ageAttestation });
+      setOut(r);
+      onAiUsed(r.aiCallsLeft);
+    } catch (e) {
+      setError((e as Error).message);
+      if (e instanceof ApiError && e.aiCallsLeft != null) onAiUsed(e.aiCallsLeft);
+    } finally { setBusy(false); }
   };
   return (
     <div style={{ ...cardStyle, borderColor: "rgba(0,245,212,0.35)" }} data-testid={`block-playground-${block.id}`}>
@@ -235,12 +247,18 @@ export default function SublevelPlayerPage() {
   const allDone = isSublevelComplete(spec, completed);
   const level = spec.levels[active];
 
+  // Merge, never replace: two answers can finish at almost the same time and
+  // each response only knows what the server had when it was written.
   const onCompleted = (next: string[]) => {
-    const before = new Set(completedList);
-    const after = new Set(next);
-    setCompletedList(next);
-    if (!isLevelComplete(spec, active, before) && isLevelComplete(spec, active, after)) fireConfetti(isSublevelComplete(spec, after) ? 90 : 40);
+    setCompletedList((prev) => {
+      const before = new Set(prev);
+      const after = new Set([...prev, ...next]);
+      if (!isLevelComplete(spec, active, before) && isLevelComplete(spec, active, after)) fireConfetti(isSublevelComplete(spec, after) ? 90 : 40);
+      return Array.from(after);
+    });
   };
+  // The server reports the exact allowance left after each call.
+  const onAiUsed = (left?: number) => setAiLeft((n) => (left != null ? left : Math.max(0, n - 1)));
 
   return (
     <div style={{ minHeight: "100vh", background: C.bg, color: C.text, fontFamily: "'DM Sans', system-ui, sans-serif" }} data-testid="page-sublevel-player">
@@ -294,8 +312,8 @@ export default function SublevelPlayerPage() {
                 </article>
               );
               if (b.type === "quiz") return <QuizBlock key={b.id} block={b} sid={data.id} player={player} done={completed.has(b.id)} onCompleted={onCompleted} />;
-              if (b.type === "lab") return <LabBlock key={b.id} block={b} sid={data.id} player={player} done={completed.has(b.id)} aiLeft={aiLeft} onCompleted={onCompleted} onAiUsed={() => setAiLeft((n) => Math.max(0, n - 1))} />;
-              return <PlaygroundBlock key={b.id} block={b} sid={data.id} player={player} aiLeft={aiLeft} onAiUsed={() => setAiLeft((n) => Math.max(0, n - 1))} />;
+              if (b.type === "lab") return <LabBlock key={b.id} block={b} sid={data.id} player={player} done={completed.has(b.id)} aiLeft={aiLeft} onCompleted={onCompleted} onAiUsed={onAiUsed} />;
+              return <PlaygroundBlock key={b.id} block={b} sid={data.id} player={player} aiLeft={aiLeft} onAiUsed={onAiUsed} />;
             })}
           </div>
           {isLevelComplete(spec, active, completed) && active < spec.levels.length - 1 && (

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useClerk } from "@clerk/react";
-import { AgeScreenForm, UnderAgeNotice } from "@/components/age-gate";
+import { AgeScreenForm, UnderAgeNotice, isAgeBlocked } from "@/components/age-gate";
+import { Button } from "@/components/ui/button";
 import type { AgeAttestation } from "@shared/age";
 
 // Catches Clerk identities that reached the dashboard WITHOUT passing the
@@ -61,11 +62,16 @@ export function AgeRequiredGate({ children }: { children: ReactNode }) {
     <div className="min-h-screen flex items-center justify-center bg-background px-4" data-testid="page-age-required">
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 space-y-4">
         <h1 className="text-lg font-semibold">One more step</h1>
-        {state === "refused" ? (
-          <UnderAgeNotice />
+        {state === "refused" || isAgeBlocked() ? (
+          <>
+            <UnderAgeNotice />
+            <Button variant="outline" className="w-full" onClick={() => clerk.signOut({ redirectUrl: "/" })} data-testid="button-age-signout">Sign out</Button>
+          </>
+        ) : state === "saving" ? (
+          <p className="text-sm text-muted-foreground">Saving…</p>
         ) : (
           <>
-            <AgeScreenForm onPass={submit} onFail={refuse} submitLabel={state === "saving" ? "Saving…" : "Continue"} />
+            <AgeScreenForm onPass={submit} onFail={refuse} />
             {state === "error" && <p className="text-sm text-destructive">Something went wrong. Please try again.</p>}
           </>
         )}
