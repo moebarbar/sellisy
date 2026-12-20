@@ -28,13 +28,22 @@ const httpServer = createServer(app);
 // Remove fingerprinting header
 app.disable("x-powered-by");
 
-// Trust exactly one upstream proxy hop (Railway's edge) so req.ip and
-// express-rate-limit resolve the real client IP. Set explicitly here rather
-// than relying on setupAuth() to configure it — otherwise removing the Replit
-// auth module would silently collapse every rate-limit bucket onto one IP.
+// How many reverse proxies sit in front of this container, so req.ip and
+// express-rate-limit resolve the real client IP instead of a proxy's.
+//
+//   1 (default)  Coolify's proxy (Traefik/Caddy) only.
+//   2            Cloudflare (orange cloud) in front of Coolify's proxy. Only
+//                set this if the server's firewall accepts web traffic from
+//                Cloudflare's IP ranges alone; otherwise a client connecting
+//                straight to the server could forge its address.
+//
+// Too low: every visitor behind the extra proxy shares one rate-limit bucket.
+// Too high: clients can spoof their IP. Set explicitly here rather than
+// relying on setupAuth() to configure it.
 // Security-sensitive IP reads additionally prefer Cloudflare's CF-Connecting-IP
-// (see audit.ts / affiliate.ts), which is authoritative regardless of this.
-app.set("trust proxy", 1);
+// (see audit.ts / affiliate.ts).
+const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? "1", 10);
+app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops >= 0 && trustProxyHops <= 5 ? trustProxyHops : 1);
 
 // Canonicalize www → apex. www.sellisy.com currently 404s; any inbound link to
 // it loses equity and breaks for users. 301 to the apex, preserving path+query.
@@ -495,7 +504,8 @@ app.use((req, res, next) => {
   );
 
   // Graceful shutdown: drain in-flight requests, close DB pool, then exit.
-  // Railway sends SIGTERM and waits ~30s before SIGKILL. Without this we
+  // Docker (Coolify) sends SIGTERM on every redeploy and SIGKILLs after the
+  // stop timeout (10s by default). Without this we
   // truncate active responses on every redeploy.
   let shuttingDown = false;
   const shutdown = async (signal: string) => {

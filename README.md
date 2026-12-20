@@ -51,7 +51,7 @@ Each user gets their own customizable storefront where they can sell digital pro
 
 ### Environment variables
 
-Create a `.env` file at the project root. The full production list (Stripe + PayPal webhook secrets, SendGrid event webhook, Cloudflare for SaaS, Gumroad OAuth, Redis, etc.) is documented in [RAILWAY_ENV.md](RAILWAY_ENV.md). For local dev the minimum is:
+Create a `.env` file at the project root. The full production list (Stripe + PayPal webhook secrets, SendGrid event webhook, Cloudflare for SaaS, Gumroad OAuth, Redis, etc.) is documented in [DEPLOYMENT.md](DEPLOYMENT.md). For local dev the minimum is:
 
 ```env
 DATABASE_URL=postgresql://...

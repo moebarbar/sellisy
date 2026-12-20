@@ -1,20 +1,20 @@
-# Railway Environment Variables
+# Deployment (Coolify)
 
-Required environment variables for deploying Sellisy on Railway.
+Sellisy is deployed with Coolify from the `Dockerfile` in this repo. Set the variables below on the application in Coolify (Environment Variables tab).
 
 ## Database
 
 | Variable | Description |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection string (Railway provides this automatically when you add a Postgres plugin) |
+| `DATABASE_URL` | PostgreSQL connection string (from the Postgres database you created in Coolify: use its internal URL) |
 
 ## Application
 
 | Variable | Description |
 |---|---|
 | `SESSION_SECRET` | Random string for Express session encryption |
-| `APP_URL` | Public URL of the deployed app (e.g., `https://sellisy.up.railway.app`) |
-| `PORT` | Server port (Railway sets this automatically, defaults to 5000) |
+| `APP_URL` | Public URL of the deployed app (e.g., `https://sellisy.com`) |
+| `PORT` | Server port (defaults to 5000; must match the port exposed in Coolify) |
 | `ADMIN_EMAIL` | Email for the platform admin account |
 | `ADMIN_PASSWORD` | Password for the platform admin account |
 
@@ -108,7 +108,7 @@ Without these set, the importer falls back to letting users paste a personal acc
 4. **Name:** `Sellisy` (or any name your users will see on the consent screen)
 5. **Redirect URI:** `https://sellisy.com/api/integrations/gumroad/oauth/callback` — must match `GUMROAD_OAUTH_REDIRECT_URI` exactly (or `${APP_URL}/api/integrations/gumroad/oauth/callback` if you didn't set the override)
 6. **Icon:** upload your logo (optional, shown on the consent screen)
-7. Save → copy the **Application ID** to `GUMROAD_CLIENT_ID` and **Application Secret** to `GUMROAD_CLIENT_SECRET` in Railway
+7. Save → copy the **Application ID** to `GUMROAD_CLIENT_ID` and **Application Secret** to `GUMROAD_CLIENT_SECRET` in Coolify
 8. Restart the service so the new env vars load
 
 ## Sentry (Optional — error monitoring)
@@ -118,11 +118,11 @@ and no requests fire to Sentry.
 
 | Variable | Where | Description |
 |---|---|---|
-| `SENTRY_DSN` | Railway env (server) | DSN from your Sentry project — server-side errors report here |
-| `VITE_SENTRY_DSN` | Railway env (build time) | DSN for the browser SDK. Inlined into the client bundle by Vite at build. Often the same project as `SENTRY_DSN` |
+| `SENTRY_DSN` | Coolify env (runtime) | DSN from your Sentry project — server-side errors report here |
+| `VITE_SENTRY_DSN` | Coolify env, "Available at Buildtime" ticked | DSN for the browser SDK. Inlined into the client bundle by Vite at build. Often the same project as `SENTRY_DSN` |
 | `VITE_RELEASE` | Optional, build time | Tag client errors with a release name; defaults to Vite mode if unset |
 
-The server picks up `RAILWAY_GIT_COMMIT_SHA` automatically as its release name.
+The server uses Coolify's `SOURCE_COMMIT` as its release name.
 
 ## Discord (Optional — auto-role granting, scaffold only)
 
@@ -142,7 +142,7 @@ will still let owners enter guild/role IDs, but no grants will fire.
 
 ## Migration policy (post-May 22 incident)
 
-**Do not enable `RUN_MIGRATIONS=true`** on Railway. `drizzle-kit push`
+**Do not enable `RUN_MIGRATIONS=true`** in Coolify. `drizzle-kit push`
 has demonstrated it silently no-ops or destructively renames on
 schema deltas it can't disambiguate. Always:
 
@@ -153,17 +153,21 @@ schema deltas it can't disambiguate. Always:
    ```bash
    psql $DATABASE_URL -f migrations/####_*.sql
    ```
-3. Then merge → Railway redeploys → new code runs against the migrated DB.
+3. Then merge → Coolify redeploys → new code runs against the migrated DB.
+
+The Coolify database is normally not reachable from the internet. Run `psql` from the server itself (SSH in, or use the database's Terminal tab in Coolify), or temporarily enable the database's public port, apply, and turn it off again.
 
 ## Quick Setup
 
-1. Create a new Railway project and add a PostgreSQL plugin
-2. Connect your GitHub repo
-3. Add all environment variables above in the Railway dashboard
-4. Railway will auto-detect the Dockerfile and deploy
-5. After first deploy, set `APP_URL` to the Railway-provided URL
-6. Configure third-party webhooks (Stripe, PayPal, SendGrid) per the sections above
-7. Run `npm run db:push` against the production DB to apply the schema
+1. In Coolify, create a PostgreSQL database and a Redis database in the same project as the app.
+2. Create the application from this Git repository. Build pack: **Dockerfile**. Port: **5000**.
+3. Add the environment variables above. Tick **Available at Buildtime** for every `VITE_*` variable, or the browser bundle is built without it.
+4. Set the health check to `GET /api/health` (it returns 200 only when the database answers), so a redeploy switches traffic only once the new container is ready.
+5. Set `APP_URL` to the public URL and deploy.
+
+### Behind Cloudflare
+
+If the domain is proxied through Cloudflare (orange cloud), requests pass two proxies: Cloudflare, then Coolify's. Set `TRUST_PROXY_HOPS=2` so rate limits see each visitor's real address, **and** restrict the server's firewall for ports 80/443 to Cloudflare's IP ranges. Without the firewall rule, leave it at the default `1`.
 
 ## Compliance and AI (added December 2026)
 
@@ -173,6 +177,7 @@ schema deltas it can't disambiguate. Always:
 | `AGENT_MODEL` | No | Model behind store agents. Default `claude-opus-5-5`. Set `claude-haiku-5-5` for the lowest cost per run. |
 | `SUBLEVEL_MODEL` | No | Model for building Sublevels and reviewing learner answers. Falls back to `AGENT_MODEL`. |
 | `AGENT_EFFORT` | No | Reasoning effort for agents (`low` default). |
+| `TRUST_PROXY_HOPS` | No | Reverse proxies in front of the app. Default `1` (Coolify's proxy). See "Behind Cloudflare". |
 | `PLATFORM_AI_DAILY_LIMIT_USD` | No | Safety breaker: when a server instance has spent this much on AI in one UTC day, all AI features pause until midnight. Default `50`. |
 
 Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`.

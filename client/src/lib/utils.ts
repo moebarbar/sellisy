@@ -11,7 +11,7 @@ export function isCustomDomain(): boolean {
   // routes aren't custom-domain anyway, so false is the correct default.
   if (typeof window === "undefined") return false;
   const host = window.location.hostname;
-  return !!(host && host !== "localhost" && !host.includes("replit") && !host.includes("railway.app") && !host.includes("sellisy.com") && !/^\d+\./.test(host));
+  return !!(host && host !== "localhost" && !host.includes("replit") && !host.endsWith(".sslip.io") && !host.includes("sellisy.com") && !/^\d+\./.test(host));
 }
 
 export function getStoreBasePath(slug: string): string {

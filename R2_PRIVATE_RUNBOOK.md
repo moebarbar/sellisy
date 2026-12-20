@@ -44,7 +44,7 @@ per-key bucket resolution) and the download path is unchanged.
    WAF/Transform rule: **block** (or return 403) requests where the URL path
    starts with `/private/`. (Signed downloads bypass this — they hit the R2 S3
    endpoint, not `cdn.sellisy.com`.)
-2. **Set the env var** `R2_PRIVATE_DELIVERABLES=1` on the API service (Railway)
+2. **Set the env var** `R2_PRIVATE_DELIVERABLES=1` on the app in Coolify
    and redeploy. From now on, **new** deliverable uploads land under
    `private/…` and are protected.
 3. (Optional, complete fix) **Migrate existing deliverables.** Old deliverables

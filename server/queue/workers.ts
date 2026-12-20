@@ -4,7 +4,7 @@ import { audit } from '../audit';
 import { captureException } from '../sentry';
 
 // Centralize failure handling so every worker gets:
-//   1. console.error (existing behavior, still useful in Railway logs)
+//   1. console.error (existing behavior, still useful in the container logs)
 //   2. structured audit log — distinguishes retryable failures from
 //      "this job is dead, give up" terminal failures
 //   3. Sentry capture on TERMINAL failure only (avoids spamming Sentry
@@ -12,7 +12,7 @@ import { captureException } from '../sentry';
 //
 // Previous version just did console.error on every fail event, so a job
 // dying after 3 retries looked the same as a transient blip — and neither
-// surfaced anywhere except the Railway log scroll.
+// surfaced anywhere except the container log scroll.
 function attachFailHandler(worker: Worker, queueName: string) {
   worker.on('failed', (job: Job | undefined, err: Error) => {
     const attempts = job?.attemptsMade ?? 0;

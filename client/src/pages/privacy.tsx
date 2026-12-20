@@ -110,7 +110,7 @@ export default function PrivacyPolicy() {
                   { name: "PayPal", purpose: "PayPal payments: buyer email, order amount" },
                   { name: "Cloudflare", purpose: "Network, security, file storage (R2), custom domains and cookieless page analytics: IP address, requested pages, uploaded files" },
                   { name: "Brevo", purpose: "Email delivery: recipient address and email content" },
-                  { name: "Railway / Neon", purpose: "Hosting, database and background jobs: all service data" },
+                  { name: "Our hosting provider", purpose: "Servers we manage ourselves (with Coolify) that run the application, database and background jobs: all service data" },
                   { name: "Anthropic", purpose: "AI features: store and product text, customer messages and reviews when a creator enables an agent, and answers you submit for AI review in an interactive product" },
                   { name: "Sentry", purpose: "Error reports (when enabled): technical error details, no personal profile" },
                   { name: "Analyio", purpose: "Marketing analytics on the sellisy.com home page, only if you allow it" },

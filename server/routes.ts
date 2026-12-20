@@ -141,7 +141,7 @@ export async function registerRoutes(
   app.use(async (req, res, next) => {
     const originalHost = (req.headers["x-custom-host"] as string) || (req.headers["x-forwarded-host"] as string) || req.hostname;
     const hostname = originalHost?.split(":")[0];
-    if (!hostname || hostname === "localhost" || hostname.includes("replit") || hostname.includes("railway.app") || hostname.includes("sellisy.com") || /^\d+\./.test(hostname)) {
+    if (!hostname || hostname === "localhost" || hostname.includes("replit") || hostname.endsWith(".sslip.io") || hostname.includes("sellisy.com") || /^\d+\./.test(hostname)) {
       return next();
     }
     try {

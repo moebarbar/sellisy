@@ -7,7 +7,7 @@
 //
 // Usage:
 //   tsx --env-file=.env script/encrypt-payment-secrets.ts
-//   (in prod) tsx script/encrypt-payment-secrets.ts   # env from Railway
+//   (in prod) tsx script/encrypt-payment-secrets.ts   # env from the Coolify service
 //
 // Requires: DATABASE_URL, GUMROAD_TOKEN_ENCRYPTION_KEY.
 

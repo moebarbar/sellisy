@@ -2,7 +2,7 @@ import { maskEmail, redactEmails } from "./lib/redact";
 /**
  * Structured audit logger for security-relevant events.
  * Outputs JSON to stdout — compatible with any log aggregation system
- * (Datadog, Betterstack, Railway logs, etc.).
+ * (Datadog, Betterstack, Coolify/Docker logs, etc.).
  *
  * Never log: passwords, session tokens, full credit card numbers, API keys.
  */

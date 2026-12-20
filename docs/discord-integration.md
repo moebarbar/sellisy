@@ -59,7 +59,7 @@ In rough dependency order:
 
 Operator side (you):
 - Create a Discord application at <https://discord.com/developers/applications>
-- Add a Bot user; copy the bot token → `DISCORD_BOT_TOKEN` on Railway
+- Add a Bot user; copy the bot token → `DISCORD_BOT_TOKEN` in Coolify
 - Add OAuth2 redirect URLs:
   - `https://sellisy.com/api/discord/oauth/callback` (for buyer linking)
 - Copy Client ID + Secret → `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET`
@@ -117,7 +117,7 @@ a clean error message.
 | `DISCORD_CLIENT_ID` | OAuth start URL |
 | `DISCORD_CLIENT_SECRET` | OAuth token exchange |
 
-Add to [RAILWAY_ENV.md](RAILWAY_ENV.md) at the same time the worker lands.
+Add to [DEPLOYMENT.md](DEPLOYMENT.md) at the same time the worker lands.
 
 ## Manual setup steps for sellers (once the worker ships)
 

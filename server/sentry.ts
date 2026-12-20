@@ -18,9 +18,9 @@ export function initSentry() {
   Sentry.init({
     dsn,
     environment: process.env.NODE_ENV || "development",
-    // Pin a useful release name so issues group by deploy. Railway sets
-    // RAILWAY_GIT_COMMIT_SHA; fall back to short package version.
-    release: process.env.RAILWAY_GIT_COMMIT_SHA || process.env.npm_package_version,
+    // Pin a useful release name so issues group by deploy. Coolify provides
+    // the deployed commit as SOURCE_COMMIT; fall back to the package version.
+    release: process.env.SOURCE_COMMIT || process.env.npm_package_version,
     // 0.0 = no perf tracing; flip to e.g. 0.1 once the team is comfortable
     // with the cost/value of perf sampling.
     tracesSampleRate: 0,

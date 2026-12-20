@@ -4,10 +4,13 @@ WORKDIR /app
 
 # Build-time env vars. Vite inlines anything starting with VITE_ during the
 # client bundle build, so these MUST be present when `npm run build` runs.
-# Railway passes service variables as build args automatically when declared
-# here as ARG.
+# In Coolify, tick "Available at Buildtime" on each of these variables so it is
+# passed in as a build arg; a runtime-only variable is NOT seen by the build.
 ARG VITE_CLERK_PUBLISHABLE_KEY
 ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY
+# Optional: browser error reporting. Leave unset to ship without it.
+ARG VITE_SENTRY_DSN
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
 
 COPY package.json package-lock.json ./
 RUN npm ci
