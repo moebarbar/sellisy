@@ -2,6 +2,8 @@
 
 A multi-tenant SaaS platform for selling digital products — storefronts, payments, content creation, and more.
 
+**Where this is going:** see [VISION.md](VISION.md) for the full plan: what Sellisy is trying to become and the build order.
+
 ## What it does
 
 Each user gets their own customizable storefront where they can sell digital products, bundles, and courses. Buyers get instant access to their purchases via download links and a personal customer portal.
