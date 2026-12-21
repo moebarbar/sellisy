@@ -179,7 +179,7 @@ describe("tool scoping", () => {
 
   it("declares risk on every tool; only customer-facing text is public and none is money yet", () => {
     const byRisk = Object.values(TOOL_REGISTRY).map((t) => [t.name, t.risk]);
-    expect(byRisk.filter(([, r]) => r === "public").map(([n]) => n)).toEqual(["send_reply", "post_review_reply"]);
+    expect(byRisk.filter(([, r]) => r === "public").map(([n]) => n)).toEqual(["send_reply", "post_review_reply", "send_growth_email"]);
     expect(byRisk.some(([, r]) => r === "money")).toBe(false);
   });
 });

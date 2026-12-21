@@ -1244,6 +1244,29 @@ export const storeMessages = pgTable("store_messages", {
 ]);
 export type StoreMessage = typeof storeMessages.$inferSelect;
 
+// One proactive contact the growth agent makes (or decided not to make) with a
+// past customer. `period` (YYYY-MM) plus the unique index is the hard cap: a
+// customer hears from a store's growth agent at most once per calendar month.
+// The scoreboard credits a touch with orders the customer places in the 14
+// days after `sentAt`.
+export const customerTouches = pgTable("customer_touches", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull(), // lower-cased
+  kind: varchar("kind", { length: 20 }).notNull(), // next_step | winback
+  period: varchar("period", { length: 7 }).notNull(),
+  // queued → sent | skipped | failed
+  status: varchar("status", { length: 12 }).notNull().default("queued"),
+  productId: varchar("product_id", { length: 64 }),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  sentAt: timestamp("sent_at"),
+}, (t) => [
+  uniqueIndex("customer_touches_cap_idx").on(t.storeId, t.email, t.period),
+  index("customer_touches_store_idx").on(t.storeId, t.sentAt),
+]);
+export type CustomerTouch = typeof customerTouches.$inferSelect;
+
 // One row per (store, agent kind). `autonomy` decides whether public-facing
 // actions (e.g. emailing a customer) run on their own or wait for approval.
 // Money-risk tools ALWAYS wait, whatever this says.

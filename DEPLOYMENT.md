@@ -180,6 +180,6 @@ If the domain is proxied through Cloudflare (orange cloud), requests pass two pr
 | `TRUST_PROXY_HOPS` | No | Reverse proxies in front of the app. Default `1` (Coolify's proxy). See "Behind Cloudflare". |
 | `PLATFORM_AI_DAILY_LIMIT_USD` | No | Safety breaker: when a server instance has spent this much on AI in one UTC day, all AI features pause until midnight. Default `50`. |
 
-Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`.
+Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`, `0034_customer_touches.sql`.
 
 Stripe: enable the `customer.subscription.deleted` event on the platform webhook endpoint, so an ended plan returns the account to the base tier.

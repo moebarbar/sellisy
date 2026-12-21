@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Bot, Check, X, ChevronDown, ChevronRight, Inbox, ScrollText, Wrench } from "lucide-react";
+import { Bot, Check, X, ChevronDown, ChevronRight, Inbox, ScrollText, Wrench, TrendingUp, Play } from "lucide-react";
 
 type AgentRow = {
   kind: string; title: string; description: string;
@@ -28,7 +28,73 @@ type Run = {
   id: string; status: string; summary: string | null; error: string | null; model: string | null;
   costMicros: number; createdAt: string; steps: Step[];
   message: { email: string; name: string | null; body: string; status: string } | null;
+  touch: { email: string; kind: string; status: string } | null;
 };
+type Economy = {
+  customers: number; repeatCustomers: number; repeatRate: number; revenueCents: number; valuePerCustomerCents: number;
+  agent: { emailsSent: number; ordersAfter: number; earnedCents: number; aiCostMicros: number };
+};
+const usd = (cents: number) => `$${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const TOUCH_LABEL: Record<string, string> = { next_step: "two weeks after buying", winback: "gone quiet" };
+
+function Stat({ label, value, hint, testId }: { label: string; value: string; hint?: string; testId: string }) {
+  return (
+    <div className="rounded-md border p-3">
+      <p className="text-muted-foreground" style={mono}>{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums" data-testid={testId}>{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function EconomyCard({ storeId, growthOn }: { storeId: string; growthOn: boolean }) {
+  const { toast } = useToast();
+  const q = useQuery<Economy>({
+    queryKey: ["/api/stores", storeId, "economy"],
+    queryFn: async () => (await apiRequest("GET", `/api/stores/${storeId}/economy`)).json(),
+    enabled: !!storeId,
+  });
+  const runNow = useMutation({
+    mutationFn: async () => (await apiRequest("POST", `/api/stores/${storeId}/agents/growth/run`)).json(),
+    onSuccess: (out: { planned: number }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", storeId, "agent-runs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", storeId, "agent-actions"] });
+      toast(out.planned > 0
+        ? { title: `Working on ${out.planned} customer${out.planned === 1 ? "" : "s"}`, description: "Drafts will appear below in a minute." }
+        : { title: "No customers are due a note right now", description: "It looks for customers two weeks after a purchase, and customers who went quiet for two months." });
+    },
+    onError: (e: Error) => toast({ title: "Couldn't run it", description: e.message, variant: "destructive" }),
+  });
+  const e = q.data;
+  return (
+    <Card data-testid="card-economy">
+      <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+        <TrendingUp className="h-4 w-4" />
+        <CardTitle className="text-base">Your store's economy</CardTitle>
+        {growthOn && (
+          <Button size="sm" variant="outline" className="ml-auto" disabled={runNow.isPending} onClick={() => runNow.mutate()} data-testid="button-growth-run">
+            <Play className="mr-1.5 h-3.5 w-3.5" /> Find customers to write to
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent>
+        {q.isLoading ? <Skeleton className="h-20 w-full" /> : q.isError || !e ? (
+          <p className="text-sm text-muted-foreground">Couldn't load these numbers. Refresh to try again.</p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Stat label="Value per customer" value={usd(e.valuePerCustomerCents)} hint={`${e.customers} customer${e.customers === 1 ? "" : "s"}, after refunds`} testId="stat-value-per-customer" />
+              <Stat label="Came back to buy again" value={`${Math.round(e.repeatRate * 100)}%`} hint={`${e.repeatCustomers} of ${e.customers}`} testId="stat-repeat-rate" />
+              <Stat label="Earned after agent emails" value={usd(e.agent.earnedCents)} hint={`${e.agent.ordersAfter} order${e.agent.ordersAfter === 1 ? "" : "s"} within 14 days of ${e.agent.emailsSent} email${e.agent.emailsSent === 1 ? "" : "s"}`} testId="stat-agent-earned" />
+              <Stat label="AI cost, all agents" value={dollars(e.agent.aiCostMicros)} hint="All time" testId="stat-agent-cost" />
+            </div>
+            {!growthOn && <p className="mt-3 text-sm text-muted-foreground">Turn on the customer growth agent below to start bringing past customers back.</p>}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(micros < 10_000 ? 4 : 2)}`;
 const mono = { fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase" as const, letterSpacing: "0.14em" };
@@ -159,6 +225,7 @@ function RunRow({ run }: { run: Run }) {
             <span className="text-xs text-muted-foreground">{new Date(run.createdAt).toLocaleString()}</span>
             <span className="text-xs tabular-nums text-muted-foreground">{dollars(run.costMicros)}</span>
           </div>
+          {run.touch && <p className="mt-1 truncate text-sm"><span className="text-muted-foreground">Customer:</span> {run.touch.email} <span className="text-muted-foreground">({TOUCH_LABEL[run.touch.kind] ?? run.touch.kind})</span></p>}
           {run.message && <p className="mt-1 truncate text-sm"><span className="text-muted-foreground">{run.message.email}:</span> {run.message.body}</p>}
           {(run.summary || run.error) && <p className="mt-1 text-sm text-muted-foreground">{run.error ?? run.summary}</p>}
         </div>
@@ -237,6 +304,8 @@ export default function AgentsPage() {
         <p className="text-sm text-muted-foreground">AI teammates that work on your store. They act only with the tools shown, and anything risky waits for you.</p>
       </div>
 
+      <EconomyCard storeId={storeId} growthOn={!!agentsQ.data?.agents.find((a) => a.kind === "growth")?.enabled} />
+
       {agentsQ.isLoading ? <Skeleton className="h-64 w-full" /> : agentsQ.data?.agents.map((a) => <AgentCard key={a.kind} agent={a} storeId={storeId} />)}
 
       <Card>
@@ -275,7 +344,7 @@ export default function AgentsPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           {runsQ.isLoading ? <Skeleton className="h-24 w-full" /> : (runsQ.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No runs yet. Turn an agent on, then send a test message from your storefront's Contact button or leave a test review.</p>
+            <p className="text-sm text-muted-foreground">No runs yet. Turn an agent on, then send a test message from your storefront's Contact button, leave a test review, or use "Find customers to write to".</p>
           ) : (
             runsQ.data!.map((r) => <RunRow key={r.id} run={r} />)
           )}

@@ -6,6 +6,8 @@
 //   GET  /api/stores/:id/agent-actions                  approvals inbox (pending first)
 //   POST /api/stores/:id/agent-actions/:actionId/approve|reject
 //   GET  /api/stores/:id/agent-runs                     run log with full trace + cost
+//   POST /api/stores/:id/agents/growth/run              look for customers due a note now
+//   GET  /api/stores/:id/economy                        customer-value scoreboard
 //
 // Public:
 //   POST /api/storefront/:slug/contact                  buyer question → support agent
@@ -20,7 +22,8 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db";
 import { storage } from "../storage";
 import { isAuthenticated } from "../replit_integrations/auth";
-import { agentActions, agentRuns, agents, storeMessages } from "@shared/schema";
+import { agentActions, agentRuns, agents, customerTouches, storeMessages } from "@shared/schema";
+import { planTouches } from "../agents/lifecycle";
 import { getUserId, getUserPlanTier } from "./_helpers";
 import { MAX_AGENT_BUDGET_CENTS, clampBudget } from "../lib/ai-limits";
 import { refuseIfUnderAge } from "../lib/age-gate";
@@ -133,14 +136,84 @@ agentsRouter.get("/api/stores/:id/agent-runs", isAuthenticated, async (req, res)
   const store = await ownedStore(req, res);
   if (!store) return;
   const rows = await db
-    .select({ run: agentRuns, message: storeMessages })
+    .select({ run: agentRuns, message: storeMessages, touch: customerTouches })
     .from(agentRuns)
     .leftJoin(storeMessages, eq(agentRuns.triggerRef, storeMessages.id))
+    .leftJoin(customerTouches, eq(agentRuns.triggerRef, customerTouches.id))
     .where(eq(agentRuns.storeId, store.id))
     .orderBy(desc(agentRuns.createdAt))
     .limit(30);
-  res.json(rows.map((r) => ({ ...r.run, message: r.message ? { email: r.message.email, name: r.message.name, body: r.message.body, status: r.message.status } : null })));
+  res.json(rows.map((r) => ({
+    ...r.run,
+    message: r.message ? { email: r.message.email, name: r.message.name, body: r.message.body, status: r.message.status } : null,
+    touch: r.touch ? { email: r.touch.email, kind: r.touch.kind, status: r.touch.status } : null,
+  })));
 });
+
+// Run the growth agent's daily look-up right now (the owner's "try it" button).
+// Safe to press repeatedly: the per-customer monthly cap still applies.
+const growthRunLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 6, standardHeaders: true, legacyHeaders: false, message: { message: "Please wait a while before running it again." } });
+agentsRouter.post("/api/stores/:id/agents/growth/run", isAuthenticated, growthRunLimiter, async (req, res) => {
+  const store = await ownedStore(req, res);
+  if (!store) return;
+  const [growth] = await db.select().from(agents).where(and(eq(agents.storeId, store.id), eq(agents.kind, "growth"), eq(agents.enabled, true)));
+  if (!growth) return res.status(409).json({ message: "Turn the customer growth agent on first." });
+  res.json({ planned: await planTouches(store.id) });
+});
+
+// The scoreboard: what each customer is worth to this store, and what the
+// growth agent added. "Earned by the agent" counts completed orders a customer
+// placed within 14 days after the agent emailed them, net of refunds.
+agentsRouter.get("/api/stores/:id/economy", isAuthenticated, async (req, res) => {
+  const store = await ownedStore(req, res);
+  if (!store) return;
+  res.json(await storeEconomy(store.id));
+});
+
+export async function storeEconomy(storeId: string) {
+  const base = await db.execute(sql`
+    SELECT count(*)::int AS customers,
+           count(*) FILTER (WHERE n >= 2)::int AS "repeatCustomers",
+           coalesce(sum(net), 0)::bigint AS "revenueCents"
+    FROM (
+      SELECT lower(buyer_email) AS email, count(*) AS n, sum(total_cents - refunded_amount_cents) AS net
+      FROM orders
+      WHERE store_id = ${storeId} AND status IN ('COMPLETED', 'PARTIALLY_REFUNDED') AND deleted_at IS NULL
+        AND buyer_email <> 'pending@checkout.com'
+      GROUP BY 1
+    ) c
+  `);
+  const agent = await db.execute(sql`
+    SELECT
+      (SELECT count(*)::int FROM customer_touches WHERE store_id = ${storeId} AND status = 'sent') AS "emailsSent",
+      (SELECT count(*)::int FROM orders o
+         WHERE o.store_id = ${storeId} AND o.status IN ('COMPLETED', 'PARTIALLY_REFUNDED') AND o.deleted_at IS NULL
+           AND EXISTS (SELECT 1 FROM customer_touches t WHERE t.store_id = o.store_id AND t.status = 'sent'
+                         AND t.email = lower(o.buyer_email) AND o.created_at > t.sent_at AND o.created_at <= t.sent_at + interval '14 days')) AS "ordersAfter",
+      (SELECT coalesce(sum(o.total_cents - o.refunded_amount_cents), 0)::bigint FROM orders o
+         WHERE o.store_id = ${storeId} AND o.status IN ('COMPLETED', 'PARTIALLY_REFUNDED') AND o.deleted_at IS NULL
+           AND EXISTS (SELECT 1 FROM customer_touches t WHERE t.store_id = o.store_id AND t.status = 'sent'
+                         AND t.email = lower(o.buyer_email) AND o.created_at > t.sent_at AND o.created_at <= t.sent_at + interval '14 days')) AS "earnedCents",
+      (SELECT coalesce(sum(cost_micros), 0)::bigint FROM agent_runs WHERE store_id = ${storeId}) AS "aiCostMicros"
+  `);
+  const b = base.rows[0] as any;
+  const a = agent.rows[0] as any;
+  const customers = Number(b.customers);
+  const revenueCents = Number(b.revenueCents);
+  return {
+    customers,
+    repeatCustomers: Number(b.repeatCustomers),
+    repeatRate: customers ? Number(b.repeatCustomers) / customers : 0,
+    revenueCents,
+    valuePerCustomerCents: customers ? Math.round(revenueCents / customers) : 0,
+    agent: {
+      emailsSent: Number(a.emailsSent),
+      ordersAfter: Number(a.ordersAfter),
+      earnedCents: Number(a.earnedCents),
+      aiCostMicros: Number(a.aiCostMicros),
+    },
+  };
+}
 
 // ── Public contact form ────────────────────────────────────────────────
 

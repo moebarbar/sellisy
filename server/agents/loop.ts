@@ -124,7 +124,22 @@ export async function runAgentLoop(params: {
       }
 
       if (needsApproval(tool.risk, autonomy)) {
-        pending.push({ tool: tool.name, input: parsed.data, preview: tool.preview(parsed.data, ctx) });
+        let preview = tool.preview(parsed.data, ctx);
+        if (tool.prepare) {
+          let prepared: { error: string } | { preview: string };
+          try {
+            prepared = await tool.prepare(parsed.data, ctx, deps);
+          } catch (err) {
+            prepared = { error: `Could not check this action: ${(err as Error).message}` };
+          }
+          if ("error" in prepared) {
+            steps.push({ type: "tool", tool: tool.name, input: parsed.data, outcome: "error", result: prepared.error, at: now() });
+            reply(prepared.error, true);
+            continue;
+          }
+          preview = prepared.preview;
+        }
+        pending.push({ tool: tool.name, input: parsed.data, preview });
         steps.push({ type: "tool", tool: tool.name, input: parsed.data, outcome: "queued_for_approval", result: QUEUED_RESULT, at: now() });
         reply(QUEUED_RESULT);
         continue;

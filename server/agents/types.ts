@@ -35,19 +35,45 @@ export interface ToolContext {
   messageId?: string;
   /** The review that triggered the run (reputation agent). */
   reviewId?: string;
+  /** The planned customer contact that triggered the run (growth agent). */
+  touchId?: string;
 }
 
 /** Side-effecting services, injected so the loop is testable without a DB. */
 export interface AgentDeps {
   getStoreKnowledge(storeId: string): Promise<{ name: string; tagline: string | null; url: string; faqs: { question: string; answer: string }[] }>;
-  searchProducts(storeId: string, query: string): Promise<{ title: string; price: string; url: string; summary: string }[]>;
+  searchProducts(storeId: string, query: string): Promise<{ id?: string; title: string; price: string; url: string; summary: string }[]>;
   getOrdersForEmail(storeId: string, email: string): Promise<{ id: string; date: string; total: string; status: string; items: string[] }[]>;
   resendDownloadLink(storeId: string, orderId: string, email: string, baseUrl: string): Promise<"sent" | "not_found">;
   sendCustomerReply(storeId: string, to: string, subject: string, body: string): Promise<void>;
   setMessageStatus(messageId: string, status: "replied" | "escalated"): Promise<void>;
   notifyOwner(storeId: string, subject: string, body: string): Promise<void>;
   postReviewReply(storeId: string, reviewId: string, body: string): Promise<"posted" | "not_found">;
+  getCustomerProfile(storeId: string, email: string): Promise<CustomerProfile>;
+  /** A published product of this store the customer does not own yet, or null. */
+  getRecommendableProduct(storeId: string, email: string, productId: string): Promise<{ title: string; price: string; url: string } | null>;
+  sendGrowthEmail(p: { storeId: string; touchId: string; to: string; subject: string; body: string; productId: string | null; baseUrl: string }): Promise<GrowthSendResult>;
 }
+
+/** Everything a store knows about one customer, built from its own records. */
+export interface CustomerProfile {
+  firstOrderDate: string | null;
+  lastOrderDate: string | null;
+  daysSinceLastOrder: number | null;
+  orderCount: number;
+  lifetimeSpend: string;
+  purchases: { productId: string; title: string; date: string; price: string }[];
+  reviews: { product: string; rating: number; date: string }[];
+  messagesSent: number;
+  refundedOrders: number;
+}
+
+export type GrowthSendResult =
+  | "sent"
+  | "already_handled"   // this contact was already sent, skipped or failed
+  | "opted_out"         // the customer unsubscribed; nothing was sent
+  | "unavailable"       // marketing email is not configured on the platform
+  | "invalid_product";  // not a published product of this store, or already owned
 
 export interface AgentTool<I = any> {
   name: string;
@@ -60,4 +86,12 @@ export interface AgentTool<I = any> {
   /** One-line human summary shown in the approvals inbox. */
   preview(input: I, ctx: ToolContext): string;
   execute(input: I, ctx: ToolContext, deps: AgentDeps): Promise<string>;
+  /**
+   * Optional check run BEFORE an action is queued for approval, so the owner
+   * is never shown a draft that cannot be carried out. Return an error for
+   * the model to correct, or a fuller preview for the approvals inbox.
+   */
+  prepare?(input: I, ctx: ToolContext, deps: AgentDeps): Promise<{ error: string } | { preview: string }>;
+  /** True when execute()'s result means the action did NOT happen. */
+  failed?(result: string): boolean;
 }

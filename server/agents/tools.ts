@@ -27,7 +27,7 @@ export const getStoreInfo: AgentTool<Record<string, never>> = {
 
 export const searchProducts: AgentTool<{ query: string }> = {
   name: "search_products",
-  description: "Search this store's published products by keyword. Returns title, price, URL and a short summary. Use an empty query to list everything.",
+  description: "Search this store's published products by keyword. Returns id, title, price, URL and a short summary. Use an empty query to list everything.",
   risk: "read",
   schema: z.object({ query: z.string().max(200) }).strict(),
   inputSchema: obj({ query: { type: "string", description: "Keyword, or empty string for all products" } }, ["query"]),
@@ -125,6 +125,59 @@ export const postReviewReply: AgentTool<{ body: string }> = {
   },
 };
 
+export const getCustomerProfile: AgentTool<Record<string, never>> = {
+  name: "get_customer_profile",
+  description: "Get what this store knows about THE customer this run is about: every product they bought (with product ids and dates), lifetime spend, days since their last order, the star ratings they left, and whether they had refunds. Takes no input.",
+  risk: "read",
+  schema: z.object({}).strict(),
+  inputSchema: obj({}, []),
+  preview: () => "Look up the customer's history",
+  async execute(_input, ctx, deps) {
+    if (!ctx.customerEmail) return "No customer is attached to this run.";
+    return JSON.stringify(await deps.getCustomerProfile(ctx.storeId, ctx.customerEmail));
+  },
+};
+
+const BAD_PRODUCT = "That productId is not a published product of this store, or the customer already owns it. Pick another id from search_products, or send with an empty productId.";
+
+export const sendGrowthEmail: AgentTool<{ subject: string; body: string; productId: string }> = {
+  name: "send_growth_email",
+  description: "Send ONE marketing email to the customer this run is about. Plain text body, under 120 words. To recommend a product, pass its id from search_products as productId: a button linking to it is added for you, so do not write URLs or prices in the body. Pass an empty productId for a check-in with no recommendation. An unsubscribe link and the legal footer are added automatically. Call at most once.",
+  risk: "public",
+  schema: z.object({ subject: z.string().min(1).max(120), body: z.string().min(1).max(1500), productId: z.string().max(64) }).strict(),
+  inputSchema: obj({
+    subject: { type: "string", description: "Email subject line, specific and honest" },
+    body: { type: "string", description: "Plain-text body, personal and short" },
+    productId: { type: "string", description: "Product id from search_products, or empty string" },
+  }, ["subject", "body", "productId"]),
+  preview: (i, ctx) => `Email ${ctx.customerEmail}: "${i.subject}"\n\n${i.body}`,
+  async prepare(input, ctx, deps) {
+    if (!ctx.customerEmail || !ctx.touchId) return { error: "No customer is attached to this run." };
+    let button = "No product button.";
+    if (input.productId) {
+      const product = await deps.getRecommendableProduct(ctx.storeId, ctx.customerEmail, input.productId);
+      if (!product) return { error: BAD_PRODUCT };
+      button = `Button: View ${product.title} (${product.price})`;
+    }
+    return { preview: `Email ${ctx.customerEmail}: "${input.subject}"\n\n${input.body}\n\n${button}\nAn unsubscribe link is added automatically.` };
+  },
+  failed: (result) => !result.startsWith("The email was sent"),
+  async execute(input, ctx, deps) {
+    if (!ctx.customerEmail || !ctx.touchId) return "No customer is attached to this run.";
+    const r = await deps.sendGrowthEmail({
+      storeId: ctx.storeId, touchId: ctx.touchId, to: ctx.customerEmail,
+      subject: input.subject, body: input.body, productId: input.productId || null, baseUrl: ctx.baseUrl,
+    });
+    switch (r) {
+      case "sent": return "The email was sent to the customer.";
+      case "invalid_product": return BAD_PRODUCT;
+      case "opted_out": return "This customer has unsubscribed from marketing email. Nothing was sent. Finish the run.";
+      case "unavailable": return "Marketing email is not available right now. Nothing was sent. Finish the run.";
+      default: return "This contact was already handled. Nothing more to send. Finish the run.";
+    }
+  },
+};
+
 export const TOOL_REGISTRY: Record<string, AgentTool> = Object.fromEntries(
-  [getStoreInfo, searchProducts, lookupCustomerOrders, resendDownloadLink, sendReply, escalateToOwner, postReviewReply].map((t) => [t.name, t]),
+  [getStoreInfo, searchProducts, lookupCustomerOrders, resendDownloadLink, sendReply, escalateToOwner, postReviewReply, getCustomerProfile, sendGrowthEmail].map((t) => [t.name, t]),
 );

@@ -1,11 +1,12 @@
 import { randomBytes } from "crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
 import { storage } from "../storage";
 import { authStorage } from "../replit_integrations/auth/storage";
-import { downloadTokens, orders, storeMessages, storeReviews } from "@shared/schema";
+import { customerTouches, downloadTokens, orderItems, orders, products, storeMessages, storeReviews } from "@shared/schema";
 import { sendEmail } from "../emailClient";
-import { baseLayout, sectionHeading, sendDownloadLinkEmail } from "../emails";
+import { baseLayout, ctaButton, sectionHeading, sendDownloadLinkEmail } from "../emails";
+import { sendMarketingEmail } from "../lib/marketing-email";
 import { storePublicUrl } from "../lib/store-url";
 import type { AgentDeps } from "./types";
 
@@ -40,6 +41,7 @@ export const realAgentDeps: AgentDeps = {
     return products
       .filter((p) => !q || `${p.title} ${p.description ?? ""} ${p.tagline ?? ""}`.toLowerCase().includes(q))
       .map((p) => ({
+        id: p.id,
         title: p.title,
         price: money(p.priceCents),
         url: storePublicUrl(store, baseUrl(), `/product/${p.id}`),
@@ -121,6 +123,117 @@ export const realAgentDeps: AgentDeps = {
       .where(and(eq(storeReviews.id, reviewId), eq(storeReviews.storeId, storeId), isNull(storeReviews.ownerReply)))
       .returning({ id: storeReviews.id });
     return updated.length > 0 ? "posted" : "not_found";
+  },
+
+  async getCustomerProfile(storeId, email) {
+    const addr = email.toLowerCase();
+    const rows = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.storeId, storeId), sql`lower(${orders.buyerEmail}) = ${addr}`, isNull(orders.deletedAt)))
+      .orderBy(orders.createdAt);
+    const paid = rows.filter((o) => o.status === "COMPLETED" || o.status === "PARTIALLY_REFUNDED");
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+
+    const items = paid.length
+      ? await db
+          .select({ orderId: orderItems.orderId, productId: orderItems.productId, priceCents: orderItems.priceCents, title: products.title })
+          .from(orderItems)
+          .innerJoin(products, eq(products.id, orderItems.productId))
+          .where(inArray(orderItems.orderId, paid.map((o) => o.id)))
+      : [];
+    const reviews = rows.length
+      ? await db
+          .select({ rating: storeReviews.rating, createdAt: storeReviews.createdAt, title: products.title })
+          .from(storeReviews)
+          .leftJoin(products, eq(products.id, storeReviews.productId))
+          .where(and(eq(storeReviews.storeId, storeId), inArray(storeReviews.orderId, rows.map((o) => o.id))))
+      : [];
+    const [msgs] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(storeMessages)
+      .where(and(eq(storeMessages.storeId, storeId), eq(storeMessages.email, addr)));
+
+    const last = paid[paid.length - 1]?.createdAt ?? null;
+    return {
+      firstOrderDate: paid[0] ? day(paid[0].createdAt) : null,
+      lastOrderDate: last ? day(last) : null,
+      daysSinceLastOrder: last ? Math.floor((Date.now() - last.getTime()) / 86_400_000) : null,
+      orderCount: paid.length,
+      lifetimeSpend: money(paid.reduce((sum, o) => sum + o.totalCents - o.refundedAmountCents, 0)),
+      purchases: items.map((i) => ({
+        productId: i.productId,
+        title: i.title,
+        date: day(paid.find((o) => o.id === i.orderId)!.createdAt),
+        price: money(i.priceCents),
+      })),
+      reviews: reviews.map((r) => ({ product: r.title ?? "unknown", rating: r.rating, date: day(r.createdAt) })),
+      messagesSent: msgs?.n ?? 0,
+      refundedOrders: rows.filter((o) => o.status === "REFUNDED" || o.status === "PARTIALLY_REFUNDED" || o.refundedAmountCents > 0).length,
+    };
+  },
+
+  async getRecommendableProduct(storeId, email, productId) {
+    const store = await storage.getStoreById(storeId);
+    const sp = store ? await storage.getStoreProductByStoreAndProduct(storeId, productId) : null;
+    const product = sp?.isPublished ? await storage.getProductById(productId) : null;
+    if (!store || !sp || !product) return null;
+    const [owned] = await db
+      .select({ id: orderItems.id })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(and(eq(orderItems.productId, productId), eq(orders.storeId, storeId), eq(orders.status, "COMPLETED"), sql`lower(${orders.buyerEmail}) = ${email.toLowerCase()}`))
+      .limit(1);
+    if (owned) return null;
+    return {
+      title: sp.customTitle || product.title,
+      price: money(sp.customPriceCents ?? product.priceCents),
+      url: storePublicUrl(store, baseUrl(), `/product/${productId}`),
+    };
+  },
+
+  // COMMERCIAL: goes through sendMarketingEmail (opt-out check, unsubscribe
+  // link, postal address). The recommended product is re-validated here, and
+  // the touch row is claimed atomically so one contact can never send twice.
+  async sendGrowthEmail({ storeId, touchId, to, subject, body, productId, baseUrl: appUrl }) {
+    const store = await storage.getStoreById(storeId);
+    if (!store) return "already_handled";
+
+    let card = "";
+    if (productId) {
+      const product = await realAgentDeps.getRecommendableProduct(storeId, to, productId);
+      if (!product) return "invalid_product";
+      card = `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:16px 20px;margin-bottom:8px;text-align:center;">
+        <p style="margin:0 0 4px;color:#111827;font-weight:700;font-size:16px;">${esc(product.title)}</p>
+        <p style="margin:0;color:#374151;font-size:14px;">${product.price}</p>
+      </div>${ctaButton(`View ${esc(product.title)}`, product.url)}`;
+    }
+
+    const [claimed] = await db
+      .update(customerTouches)
+      .set({ status: "sent", sentAt: new Date(), productId })
+      .where(and(eq(customerTouches.id, touchId), eq(customerTouches.storeId, storeId), eq(customerTouches.email, to.toLowerCase()), eq(customerTouches.status, "queued")))
+      .returning({ id: customerTouches.id });
+    if (!claimed) return "already_handled";
+
+    const unsend = (status: "skipped" | "failed", note: string) =>
+      db.update(customerTouches).set({ status, sentAt: null, note }).where(eq(customerTouches.id, touchId));
+    try {
+      const result = await sendMarketingEmail({
+        to,
+        storeId,
+        storeName: store.name,
+        baseUrl: appUrl,
+        subject: subject.replace(/[\r\n\0]/g, " "),
+        render: (footer) => baseLayout(`${sectionHeading(esc(`A note from ${store.name}`))}${textToHtml(body)}${card}`, undefined, footer),
+      });
+      if (result === "skipped_opted_out") { await unsend("skipped", "Customer has unsubscribed."); return "opted_out"; }
+      if (result === "skipped_no_address") { await unsend("skipped", "Marketing email is not configured."); return "unavailable"; }
+      return "sent";
+    } catch (err) {
+      await unsend("failed", (err as Error).message.slice(0, 300));
+      throw err;
+    }
   },
 
   async notifyOwner(storeId, subject, body) {

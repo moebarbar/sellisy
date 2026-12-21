@@ -1,7 +1,9 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db";
 import { storage } from "../storage";
-import { agentActions, agentRuns, agents, storeMessages, storeReviews, products } from "@shared/schema";
+import { agentActions, agentRuns, agents, customerTouches, storeMessages, storeReviews, products } from "@shared/schema";
+import { closeTouch, TRIGGER as LIFECYCLE_TRIGGER } from "./lifecycle";
+import { isMarketingOptedOut } from "../lib/marketing-email";
 import { AGENT_CATALOG } from "./catalog";
 import { runAgentLoop, type CreateMessage } from "./loop";
 import { AGENT_MODEL, costMicros, createAnthropicMessage } from "./model";
@@ -90,6 +92,7 @@ export async function processAgentRun(
   const fail = async (error: string) => {
     await finish(runId, { status: "failed", error });
     await forwardUnhandledMessage(run, error, deps);
+    if (run.triggerType === LIFECYCLE_TRIGGER && run.triggerRef) await closeTouch(run.triggerRef, error);
   };
 
   try {
@@ -147,6 +150,22 @@ export async function processAgentRun(
         `Rating: ${row.review.rating} out of 5\n` +
         `\n<customer_review>\n${row.review.title ? `Title: ${neutralizeUntrusted(row.review.title).slice(0, 200)}\n\n` : ""}${neutralizeUntrusted(row.review.content).slice(0, 6000)}\n</customer_review>\n\n` +
         `Handle it according to your instructions.`;
+    } else if (run.triggerType === LIFECYCLE_TRIGGER && run.triggerRef) {
+      const [touch] = await db.select().from(customerTouches).where(eq(customerTouches.id, run.triggerRef));
+      if (!touch || touch.storeId !== run.storeId) return await fail("Planned contact not found.");
+      if (touch.status !== "queued") return await finish(runId, { status: "completed", summary: "This contact was already handled." });
+      // Checked before any AI spend: no point drafting for someone who opted out.
+      if (await isMarketingOptedOut(touch.email, run.storeId)) {
+        await closeTouch(touch.id, "Customer has unsubscribed.");
+        return await finish(runId, { status: "completed", summary: "Skipped: this customer has unsubscribed from marketing email." });
+      }
+      ctx.customerEmail = touch.email;
+      ctx.touchId = touch.id;
+      userPrompt =
+        (touch.kind === "winback"
+          ? `This customer bought from the store before but has not ordered in about two to three months.`
+          : `This customer bought from the store two to four weeks ago and has had time to use what they bought.`) +
+        ` Decide whether there is something worth writing to them about, and act according to your instructions.`;
     } else {
       return await fail(`Unsupported trigger: ${run.triggerType}`);
     }
@@ -170,7 +189,7 @@ export async function processAgentRun(
           storeId: run.storeId,
           tool: p.tool,
           input: p.input,
-          context: { customerEmail: ctx.customerEmail, messageId: ctx.messageId, reviewId: ctx.reviewId },
+          context: { customerEmail: ctx.customerEmail, messageId: ctx.messageId, reviewId: ctx.reviewId, touchId: ctx.touchId },
           preview: p.preview,
         })),
       );
@@ -193,6 +212,11 @@ export async function processAgentRun(
       costMicros: costMicros(AGENT_MODEL, result.usage),
     });
     recordPlatformSpend(costMicros(AGENT_MODEL, result.usage));
+
+    // The agent chose not to write (or could not): close the planned contact.
+    if (result.pending.length === 0 && ctx.touchId) {
+      await closeTouch(ctx.touchId, error ?? result.summary ?? "The agent decided not to send anything.");
+    }
 
     // Nothing queued and the message still untouched → the owner must see it.
     if (result.pending.length === 0) {
@@ -255,7 +279,7 @@ export async function decideAgentAction(
     .returning();
   if (!claimed) return { ok: false, status: "not_pending" };
 
-  const c = claimed.context as { customerEmail?: string; messageId?: string; reviewId?: string };
+  const c = claimed.context as { customerEmail?: string; messageId?: string; reviewId?: string; touchId?: string };
 
   if (approve) {
     const tool = TOOL_REGISTRY[claimed.tool];
@@ -269,20 +293,24 @@ export async function decideAgentAction(
       try {
         result = await tool.execute(
           parsed.data,
-          { storeId, agentId: claimed.agentId, runId: claimed.runId, baseUrl: baseUrl(), customerEmail: c.customerEmail, messageId: c.messageId, reviewId: c.reviewId },
+          { storeId, agentId: claimed.agentId, runId: claimed.runId, baseUrl: baseUrl(), customerEmail: c.customerEmail, messageId: c.messageId, reviewId: c.reviewId, touchId: c.touchId },
           deps,
         );
+        // e.g. the customer unsubscribed while the draft was waiting.
+        if (tool.failed?.(result)) status = "failed";
       } catch (err) {
         status = "failed";
         result = (err as Error).message.slice(0, 500);
       }
     }
     await db.update(agentActions).set({ status, result }).where(eq(agentActions.id, actionId));
+    if (status === "failed" && c.touchId) await closeTouch(c.touchId, result);
     await settleRun(claimed.runId);
     return { ok: status === "executed", status, result };
   }
 
   await settleRun(claimed.runId);
+  if (c.touchId) await closeTouch(c.touchId, "You rejected the email the agent drafted.");
   // A rejected reply means the customer still has no answer: hand it to the owner.
   if (claimed.tool === "send_reply" && c.messageId) {
     await forwardUnhandledMessage(

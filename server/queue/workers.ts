@@ -84,10 +84,22 @@ export async function startWorkers() {
     const { processAgentRun } = await import('../agents/runner');
     const agentRunWorker = new Worker(
       'agent-run',
-      async (job) => processAgentRun(job.data.runId),
+      async (job) => {
+        if (job.name === 'growth-sweep') {
+          const { runLifecycleSweep } = await import('../agents/lifecycle');
+          const out = await runLifecycleSweep();
+          console.log(`[growth] sweep: ${out.planned} contact(s) planned across ${out.stores} store(s)`);
+          return;
+        }
+        return processAgentRun(job.data.runId);
+      },
       { connection: redisConnection, concurrency: 4 },
     );
     attachFailHandler(agentRunWorker, 'agent-run');
+    // Growth agent: look for customers due a note once a day (14:00 UTC).
+    // Deterministic jobId upserts the schedule across restarts.
+    const { agentRunQueue } = await import('./queues');
+    await agentRunQueue.add('growth-sweep', {}, { repeat: { pattern: '0 14 * * *' }, jobId: 'growth-sweep-repeat' });
     console.log('[queue] agent-run worker started');
   } catch (err: any) {
     console.error('[queue] failed to start agent-run worker:', err?.message);
