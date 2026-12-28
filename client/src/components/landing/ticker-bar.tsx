@@ -1,31 +1,30 @@
-const tickerContent = "Keep 100% of Every Sale /// PLR & MRR Rights Included /// Connect Stripe or PayPal /// Stripe Tax Built In /// Affiliate Program Included /// Full Course LMS with Certificates /// Pay What You Want Pricing /// 7 Storefront Themes /// Custom Domains + SSL /// Verified Buyer Reviews /// 200+ Products in the Library /// Real-Time Analytics /// 14-Day Free Trial /// ";
+const ITEMS = [
+  "0% PLATFORM FEES — KEEP 100%",
+  "SUBLEVELS: ALIVE INTERACTIVE PRODUCTS",
+  "SHARED CUSTOMER MEMORY",
+  "HARD MONTHLY AI BUDGET CAPS",
+  "200+ DONE-FOR-YOU VAULT",
+  "UNLIMITED MULTI-STOREFRONT",
+  "APPROVAL RAILS ON EVERY MOVE",
+];
 
 export function TickerBar() {
-  const textStyle = {
-    fontFamily: "'Bebas Neue', sans-serif",
-    fontSize: "16px",
-    color: "var(--s-black)",
-    letterSpacing: "3px",
-    whiteSpace: "nowrap" as const,
-  };
-
   return (
     <div
-      data-testid="ticker-bar"
-      style={{
-        width: "100%",
-        background: "var(--s-yellow)",
-        padding: "14px 0",
-        overflow: "hidden",
-      }}
+      className="s-obsidian-card border-y border-white/10 py-3.5 overflow-hidden"
+      data-testid="section-ticker"
     >
-      <div
-        className="s-ticker-track"
-        data-testid="ticker-track"
-        style={{ display: "flex", width: "fit-content" }}
-      >
-        <span style={textStyle}>{tickerContent}</span>
-        <span style={textStyle}>{tickerContent}</span>
+      <div className="s-ticker-track flex w-max items-center gap-8 font-mono text-xs uppercase tracking-[0.16em] text-[#F7F5EE]">
+        {[0, 1].map((dup) => (
+          <div key={dup} className="flex items-center gap-8 px-4" aria-hidden={dup === 1}>
+            {ITEMS.map((item, idx) => (
+              <span key={`${dup}-${idx}`} className="inline-flex items-center gap-8 whitespace-nowrap">
+                <span>{item}</span>
+                <span className="text-[#F5E642]">★</span>
+              </span>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

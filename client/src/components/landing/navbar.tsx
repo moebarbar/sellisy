@@ -1,24 +1,21 @@
 import { useState, useEffect } from "react";
 import { useUser } from "@clerk/react";
+import { SellisyWordmark } from "@/components/crew/SellisyWordmark";
 
-// Internal anchors scroll within the landing; external (starts with "/")
-// navigates away. Discover is the only external nav entry — points to the
-// public marketplace.
 const navLinks: Array<{ label: string; href: string; external?: boolean }> = [
-  { label: "Features", href: "#features" },
+  { label: "The Crew", href: "#crew" },
+  { label: "Sublevels", href: "#sublevels" },
   { label: "Discover", href: "/discover", external: true },
   { label: "Blog", href: "/blog", external: true },
-  { label: "Create & Sell", href: "#create" },
   { label: "Pricing", href: "#pricing" },
 ];
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const { isSignedIn } = useUser();
-  const user = isSignedIn ? { id: "signed-in" } : null;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 60);
+    const onScroll = () => setScrolled(window.scrollY > 36);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -30,27 +27,27 @@ export function Navbar() {
 
   return (
     <nav
-      className="fixed top-0 left-0 right-0 z-[100] transition-all duration-500"
+      className="fixed top-0 left-0 right-0 z-[100] transition-all duration-300"
       style={{
-        background: scrolled ? "rgba(5,5,5,0.95)" : "linear-gradient(to bottom, rgba(5,5,5,0.95), transparent)",
-        backdropFilter: scrolled ? "blur(12px)" : "none",
+        background: scrolled ? "rgba(247, 245, 238, 0.92)" : "rgba(247, 245, 238, 0.65)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        borderBottom: scrolled ? "1px solid rgba(20,20,22,0.10)" : "1px solid transparent",
       }}
       data-testid="landing-nav"
     >
-      <div className="max-w-[1200px] mx-auto px-6 h-16 flex items-center justify-between">
-        <a href="/" className="s-heading text-[28px] tracking-[3px] flex items-center" data-testid="link-logo">
-          <span style={{ color: "var(--s-white)" }}>SELL</span>
-          <span style={{ color: "var(--s-yellow)" }}>I</span>
-          <span style={{ color: "var(--s-white)" }}>SY</span>
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <a href="/" className="inline-flex items-center" data-testid="link-logo">
+          <SellisyWordmark size="md" className="text-[#141416]" />
         </a>
 
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden md:flex items-center gap-7">
           {navLinks.map((link) =>
             link.external ? (
               <a
                 key={link.href}
                 href={link.href}
-                className="s-label s-nav-link"
+                className="text-sm font-medium text-[#3D3A34] hover:text-[#141416] transition-colors"
                 data-testid={`link-nav-${link.label.toLowerCase().replace(/\s/g, "-")}`}
               >
                 {link.label}
@@ -58,51 +55,41 @@ export function Navbar() {
             ) : (
               <button
                 key={link.href}
+                type="button"
                 onClick={() => scrollTo(link.href)}
-                className="s-label s-nav-link"
+                className="text-sm font-medium text-[#3D3A34] hover:text-[#141416] transition-colors"
                 data-testid={`link-nav-${link.label.toLowerCase().replace(/\s/g, "-")}`}
               >
                 {link.label}
               </button>
-            )
+            ),
           )}
         </div>
 
-        {user ? (
+        {isSignedIn ? (
           <a
             href="/dashboard"
-            className="s-label px-5 py-2.5 rounded font-bold transition-all duration-200"
-            style={{
-              background: "var(--s-yellow)",
-              color: "var(--s-black)",
-              fontSize: "11px",
-            }}
+            className="inline-flex items-center rounded-full bg-[#141416] text-[#F5E642] px-5 py-2 text-xs font-bold tracking-wide hover:opacity-90 transition-opacity"
             data-testid="button-nav-cta"
           >
-            Dashboard
+            Open Economy →
           </a>
         ) : (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <a
               href="/auth"
-              className="s-label s-btn-outline px-5 py-2.5 rounded font-bold"
-              style={{ color: "var(--s-white)", fontSize: "11px" }}
+              className="text-sm font-semibold text-[#141416] px-3 py-2 rounded-full hover:bg-black/5 transition-colors"
               data-testid="button-nav-login"
             >
-              Login
+              Sign in
             </a>
-            <button
-              onClick={() => scrollTo("#pricing")}
-              className="s-label px-5 py-2.5 rounded font-bold transition-all duration-200"
-              style={{
-                background: "var(--s-yellow)",
-                color: "var(--s-black)",
-                fontSize: "11px",
-              }}
+            <a
+              href="/auth"
+              className="inline-flex items-center rounded-full bg-[#141416] text-[#F7F5EE] px-5 py-2.5 text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-sm"
               data-testid="button-nav-cta"
             >
-              Get Started →
-            </button>
+              Meet my crew →
+            </a>
           </div>
         )}
       </div>

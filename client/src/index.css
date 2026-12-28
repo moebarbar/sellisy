@@ -38,59 +38,61 @@
 }
 
 :root {
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
-  --opaque-button-border-intensity: 9;
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
-  --background: 0 0% 2%;
-  --foreground: 55 56% 97%;
-  --border: 0 0% 12%;
-  --card: 0 0% 4%;
-  --card-foreground: 55 20% 90%;
-  --card-border: 0 0% 10%;
-  --sidebar: 0 0% 4%;
-  --sidebar-foreground: 55 20% 90%;
-  --sidebar-border: 0 0% 12%;
+  --button-outline: rgba(20, 20, 22, 0.12);
+  --badge-outline: rgba(20, 20, 22, 0.08);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(20, 20, 22, 0.035);
+  --elevate-2: rgba(20, 20, 22, 0.08);
+  /* DNA v2.0 — Warm Archival Paper default */
+  --background: 46 33% 95%;
+  --foreground: 240 6% 8%;
+  --border: 42 15% 86%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 6% 10%;
+  --card-border: 42 15% 88%;
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 240 6% 14%;
+  --sidebar-border: 42 16% 88%;
   --sidebar-primary: 53 91% 61%;
-  --sidebar-primary-foreground: 0 0% 2%;
-  --sidebar-accent: 0 0% 8%;
-  --sidebar-accent-foreground: 53 91% 61%;
+  --sidebar-primary-foreground: 240 6% 8%;
+  --sidebar-accent: 50 85% 91%;
+  --sidebar-accent-foreground: 240 6% 8%;
   --sidebar-ring: 53 91% 61%;
-  --popover: 0 0% 4%;
-  --popover-foreground: 55 20% 90%;
-  --popover-border: 0 0% 14%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 6% 10%;
+  --popover-border: 42 15% 86%;
   --primary: 53 91% 61%;
-  --primary-foreground: 0 0% 2%;
-  --secondary: 0 0% 10%;
-  --secondary-foreground: 55 20% 90%;
-  --muted: 0 0% 8%;
-  --muted-foreground: 0 0% 45%;
-  --accent: 0 0% 8%;
-  --accent-foreground: 53 91% 61%;
-  --destructive: 0 72% 51%;
+  --primary-foreground: 240 6% 8%;
+  --secondary: 45 20% 91%;
+  --secondary-foreground: 240 6% 14%;
+  --muted: 45 20% 92%;
+  --muted-foreground: 40 7% 39%;
+  --accent: 50 80% 92%;
+  --accent-foreground: 240 6% 8%;
+  --destructive: 0 72% 48%;
   --destructive-foreground: 0 0% 100%;
-  --input: 0 0% 12%;
-  --ring: 53 91% 61%;
-  --chart-1: 53 91% 61%;
-  --chart-2: 168 100% 48%;
-  --chart-3: 18 100% 60%;
-  --chart-4: 326 100% 62%;
-  --chart-5: 160 100% 36%;
-  --font-sans: 'DM Sans', sans-serif;
+  --input: 42 15% 84%;
+  --ring: 53 91% 52%;
+  --chart-1: 53 91% 52%;
+  --chart-2: 151 75% 28%;
+  --chart-3: 18 95% 56%;
+  --chart-4: 326 95% 56%;
+  --chart-5: 194 100% 45%;
+  --font-sans: 'Plus Jakarta Sans', 'DM Sans', 'Inter', system-ui, sans-serif;
   --font-serif: 'Source Serif Pro', serif;
-  --font-mono: 'Space Mono', monospace;
-  --radius: 0.75rem;
-  --shadow-2xs: 0px 1px 2px 0px rgba(0,0,0,0.3);
-  --shadow-xs: 0px 1px 3px 0px rgba(0,0,0,0.3);
-  --shadow-sm: 0px 1px 4px 0px rgba(0,0,0,0.25), 0px 1px 2px -1px rgba(0,0,0,0.2);
-  --shadow: 0px 2px 6px 0px rgba(0,0,0,0.25), 0px 1px 3px -1px rgba(0,0,0,0.2);
-  --shadow-md: 0px 4px 8px 0px rgba(0,0,0,0.3), 0px 2px 4px -1px rgba(0,0,0,0.2);
-  --shadow-lg: 0px 8px 16px 0px rgba(0,0,0,0.3), 0px 4px 6px -1px rgba(0,0,0,0.2);
-  --shadow-xl: 0px 16px 32px 0px rgba(0,0,0,0.3), 0px 8px 12px -1px rgba(0,0,0,0.2);
-  --shadow-2xl: 0px 24px 48px 0px rgba(0,0,0,0.4);
-  --tracking-normal: 0em;
+  --font-mono: 'JetBrains Mono', 'Space Mono', monospace;
+  --radius: 0.875rem;
+  --shadow-2xs: 0px 1px 2px 0px rgba(20,20,22,0.04);
+  --shadow-xs: 0px 1px 3px 0px rgba(20,20,22,0.05);
+  --shadow-sm: 0px 2px 6px 0px rgba(20,20,22,0.05), 0px 1px 2px -1px rgba(20,20,22,0.04);
+  --shadow: 0px 4px 12px 0px rgba(20,20,22,0.06), 0px 1px 3px -1px rgba(20,20,22,0.04);
+  --shadow-md: 0px 6px 16px 0px rgba(20,20,22,0.07), 0px 2px 4px -1px rgba(20,20,22,0.04);
+  --shadow-lg: 0px 10px 24px 0px rgba(20,20,22,0.08), 0px 4px 6px -1px rgba(20,20,22,0.04);
+  --shadow-xl: 0px 18px 36px 0px rgba(20,20,22,0.10), 0px 8px 12px -1px rgba(20,20,22,0.05);
+  --shadow-2xl: 0px 24px 48px 0px rgba(20,20,22,0.14);
+  --tracking-normal: -0.005em;
   --spacing: 0.25rem;
+  --s-paper-dot: rgba(20, 20, 22, 0.085);
 
   --sidebar-primary-border: hsl(var(--sidebar-primary));
   --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
@@ -110,58 +112,60 @@
 
 .dark {
   --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
+  --badge-outline: rgba(255,255,255, .06);
   --opaque-button-border-intensity: 9;
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
-  --background: 0 0% 2%;
-  --foreground: 55 56% 97%;
-  --border: 0 0% 12%;
-  --card: 0 0% 4%;
-  --card-foreground: 55 20% 90%;
-  --card-border: 0 0% 10%;
-  --sidebar: 0 0% 4%;
-  --sidebar-foreground: 55 20% 90%;
-  --sidebar-border: 0 0% 12%;
+  /* DNA v2.0 — Midnight Studio Mode */
+  --background: 240 10% 4%;
+  --foreground: 46 33% 95%;
+  --border: 240 6% 15%;
+  --card: 240 8% 8%;
+  --card-foreground: 46 25% 93%;
+  --card-border: 240 6% 15%;
+  --sidebar: 240 9% 6%;
+  --sidebar-foreground: 46 22% 90%;
+  --sidebar-border: 240 6% 14%;
   --sidebar-primary: 53 91% 61%;
-  --sidebar-primary-foreground: 0 0% 2%;
-  --sidebar-accent: 0 0% 8%;
+  --sidebar-primary-foreground: 240 10% 4%;
+  --sidebar-accent: 240 7% 12%;
   --sidebar-accent-foreground: 53 91% 61%;
   --sidebar-ring: 53 91% 61%;
-  --popover: 0 0% 4%;
-  --popover-foreground: 55 20% 90%;
-  --popover-border: 0 0% 14%;
+  --popover: 240 8% 8%;
+  --popover-foreground: 46 25% 93%;
+  --popover-border: 240 6% 16%;
   --primary: 53 91% 61%;
-  --primary-foreground: 0 0% 2%;
-  --secondary: 0 0% 10%;
-  --secondary-foreground: 55 20% 90%;
-  --muted: 0 0% 8%;
-  --muted-foreground: 0 0% 45%;
-  --accent: 0 0% 8%;
+  --primary-foreground: 240 10% 4%;
+  --secondary: 240 6% 13%;
+  --secondary-foreground: 46 22% 90%;
+  --muted: 240 6% 12%;
+  --muted-foreground: 40 7% 62%;
+  --accent: 240 7% 13%;
   --accent-foreground: 53 91% 61%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --input: 0 0% 12%;
+  --input: 240 6% 16%;
   --ring: 53 91% 61%;
   --chart-1: 53 91% 61%;
-  --chart-2: 168 100% 48%;
+  --chart-2: 162 100% 44%;
   --chart-3: 18 100% 60%;
   --chart-4: 326 100% 62%;
-  --chart-5: 160 100% 36%;
+  --chart-5: 194 100% 50%;
   --shadow-2xs: 0px 1px 2px 0px rgba(0,0,0,0.3);
   --shadow-xs: 0px 1px 3px 0px rgba(0,0,0,0.3);
-  --shadow-sm: 0px 1px 4px 0px rgba(0,0,0,0.25), 0px 1px 2px -1px rgba(0,0,0,0.2);
-  --shadow: 0px 2px 6px 0px rgba(0,0,0,0.25), 0px 1px 3px -1px rgba(0,0,0,0.2);
-  --shadow-md: 0px 4px 8px 0px rgba(0,0,0,0.3), 0px 2px 4px -1px rgba(0,0,0,0.2);
-  --shadow-lg: 0px 8px 16px 0px rgba(0,0,0,0.3), 0px 4px 6px -1px rgba(0,0,0,0.2);
-  --shadow-xl: 0px 16px 32px 0px rgba(0,0,0,0.3), 0px 8px 12px -1px rgba(0,0,0,0.2);
-  --shadow-2xl: 0px 24px 48px 0px rgba(0,0,0,0.4);
-  --radius: 0.75rem;
+  --shadow-sm: 0px 2px 6px 0px rgba(0,0,0,0.28), 0px 1px 2px -1px rgba(0,0,0,0.2);
+  --shadow: 0px 4px 12px 0px rgba(0,0,0,0.3), 0px 1px 3px -1px rgba(0,0,0,0.2);
+  --shadow-md: 0px 6px 16px 0px rgba(0,0,0,0.32), 0px 2px 4px -1px rgba(0,0,0,0.2);
+  --shadow-lg: 0px 10px 24px 0px rgba(0,0,0,0.35), 0px 4px 6px -1px rgba(0,0,0,0.2);
+  --shadow-xl: 0px 18px 36px 0px rgba(0,0,0,0.38), 0px 8px 12px -1px rgba(0,0,0,0.2);
+  --shadow-2xl: 0px 24px 48px 0px rgba(0,0,0,0.45);
+  --radius: 0.875rem;
   --spacing: 0.25rem;
-  --font-sans: 'DM Sans', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'DM Sans', 'Inter', system-ui, sans-serif;
   --font-serif: 'Source Serif Pro', serif;
-  --font-mono: 'Space Mono', monospace;
-  --tracking-normal: 0em;
+  --font-mono: 'JetBrains Mono', 'Space Mono', monospace;
+  --tracking-normal: -0.005em;
+  --s-paper-dot: rgba(247, 245, 238, 0.075);
 
   --sidebar-primary-border: hsl(var(--sidebar-primary));
   --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
@@ -938,78 +942,158 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   Dashboard "unicorn" design language — SCOPED to the app shell only.
-   Crisp technical typeface (Inter), tighter type + tabular numbers, sharper
-   radius, higher-contrast surface hierarchy, and a confident accent so the
-   product reads like Linear/Vercel/Stripe rather than a generic template.
-   Landing + storefronts live outside .dashboard-shell and are untouched.
+   Sellisy DNA v2.0 — "The Governor & Your Economy Crew"
+   Warm Archival Paper dot-grid + soft pastel agent washes + Obsidian
+   Power Blocks + interactive poke-able spring physics + Dark/Calm modes.
    ═══════════════════════════════════════════════════════════════════════ */
+.s-paper-dots {
+  background-color: hsl(var(--background));
+  background-image: radial-gradient(var(--s-paper-dot, rgba(20, 20, 22, 0.085)) 1.15px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+
+.s-font-display {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.028em;
+}
+
+/* Obsidian Power Block — rich dark anchor card in BOTH Paper and Dark modes */
+.s-obsidian-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #111114;
+  background-image:
+    linear-gradient(rgba(247, 245, 238, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(247, 245, 238, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+  color: #F7F5EE;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Soft pastel top-wash gradients for Crew cards & hero banners */
+.s-wash-yellow  { background: linear-gradient(155deg, rgba(245, 230, 66, 0.22) 0%, hsl(var(--card)) 56%); }
+.s-wash-mint    { background: linear-gradient(155deg, rgba(0, 214, 163, 0.18) 0%, hsl(var(--card)) 56%); }
+.s-wash-coral   { background: linear-gradient(155deg, rgba(255, 107, 53, 0.18) 0%, hsl(var(--card)) 56%); }
+.s-wash-pink    { background: linear-gradient(155deg, rgba(255, 60, 172, 0.16) 0%, hsl(var(--card)) 56%); }
+.s-wash-violet  { background: linear-gradient(155deg, rgba(123, 92, 255, 0.16) 0%, hsl(var(--card)) 56%); }
+.s-wash-cyan    { background: linear-gradient(155deg, rgba(0, 194, 255, 0.18) 0%, hsl(var(--card)) 56%); }
+.s-wash-cobalt  { background: linear-gradient(155deg, rgba(47, 107, 255, 0.16) 0%, hsl(var(--card)) 56%); }
+.s-wash-emerald { background: linear-gradient(155deg, rgba(18, 128, 72, 0.18) 0%, hsl(var(--card)) 56%); }
+
+.dark .s-wash-yellow  { background: linear-gradient(155deg, rgba(245, 230, 66, 0.10) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-mint    { background: linear-gradient(155deg, rgba(0, 214, 163, 0.09) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-coral   { background: linear-gradient(155deg, rgba(255, 107, 53, 0.09) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-pink    { background: linear-gradient(155deg, rgba(255, 60, 172, 0.09) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-violet  { background: linear-gradient(155deg, rgba(123, 92, 255, 0.09) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-cyan    { background: linear-gradient(155deg, rgba(0, 194, 255, 0.09) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-cobalt  { background: linear-gradient(155deg, rgba(47, 107, 255, 0.09) 0%, hsl(var(--card)) 60%); }
+.dark .s-wash-emerald { background: linear-gradient(155deg, rgba(18, 128, 72, 0.10) 0%, hsl(var(--card)) 60%); }
+
+/* Calm mode: dial down decorative pastel washes and decorative motion */
+.calm .s-wash-yellow,
+.calm .s-wash-mint,
+.calm .s-wash-coral,
+.calm .s-wash-pink,
+.calm .s-wash-violet,
+.calm .s-wash-cyan,
+.calm .s-wash-cobalt,
+.calm .s-wash-emerald {
+  background: hsl(var(--card));
+}
+.calm .s-ambient-orb,
+.calm .dv-float,
+.calm .s-float-card {
+  animation: none !important;
+}
+
+/* Interactive "Psst, poke them" spring animation */
+@keyframes s-poke-bounce {
+  0%   { transform: scale(1) rotate(0deg); }
+  25%  { transform: scale(1.12, 0.90) rotate(-4deg); }
+  55%  { transform: scale(0.95, 1.07) rotate(3deg); }
+  80%  { transform: scale(1.03, 0.98) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.s-poke-active {
+  animation: s-poke-bounce 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes s-stamp-pop {
+  0%   { transform: scale(1.35) rotate(-7deg); opacity: 0; }
+  65%  { transform: scale(0.96) rotate(-2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.s-stamp-in {
+  animation: s-stamp-pop 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes s-bubble-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.s-bubble-in {
+  animation: s-bubble-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .dashboard-shell {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.006em;
-
-  --radius: 0.625rem;          /* sharper, more technical */
-  --border: 0 0% 15%;          /* crisper hairlines (was 12%) */
-  --input: 0 0% 15%;
-  --card: 0 0% 5%;             /* card lifts off the near-black bg */
-  --card-border: 0 0% 14%;
-  --muted: 0 0% 9%;
-  --muted-foreground: 0 0% 57%; /* more readable secondary text */
+  background-color: hsl(var(--background));
+  background-image: radial-gradient(var(--s-paper-dot, rgba(20, 20, 22, 0.085)) 1.15px, transparent 1.4px);
+  background-size: 22px 22px;
 }
 .dashboard-shell h1,
 .dashboard-shell h2,
 .dashboard-shell h3,
-.dashboard-shell h4 { letter-spacing: -0.021em; }
-
-/* Surfaces feel layered: a hairline + a whisper of elevation */
-.dashboard-shell [data-slot="card"],
-.dashboard-shell .rounded-lg.border,
-.dashboard-shell .rounded-xl.border {
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.02), 0 1px 2px rgba(0, 0, 0, 0.4);
+.dashboard-shell h4 {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
-/* Inputs: crisp field + a focused accent ring (that "everything responds" feel) */
+/* Soft tactile elevation in Paper mode, subtle rim in Dark mode */
+.dashboard-shell [data-slot="card"],
+.dashboard-shell .rounded-lg.border,
+.dashboard-shell .rounded-xl.border,
+.dashboard-shell .rounded-2xl.border {
+  box-shadow: 0 1px 2px rgba(20, 20, 22, 0.04), 0 4px 14px -4px rgba(20, 20, 22, 0.04);
+}
+.dark .dashboard-shell [data-slot="card"],
+.dark .dashboard-shell .rounded-lg.border,
+.dark .dashboard-shell .rounded-xl.border,
+.dark .dashboard-shell .rounded-2xl.border {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03), 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
 .dashboard-shell input:focus-visible,
 .dashboard-shell textarea:focus-visible,
 .dashboard-shell select:focus-visible {
-  border-color: hsl(var(--primary) / 0.55);
-  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12);
+  border-color: hsl(var(--foreground) / 0.45);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.25);
   outline: none;
 }
 
-/* Active nav — a confident accent bar + wash (the sidebar signature) */
+/* Active nav — soft Signal Yellow pill matching DNA v2.0 */
 .dashboard-shell [data-sidebar="menu-button"][data-active="true"] {
   position: relative;
-  background: hsl(var(--primary) / 0.09);
-  color: hsl(var(--primary));
+  background: rgba(245, 230, 66, 0.28);
+  color: hsl(var(--foreground));
+  font-weight: 600;
 }
-.dashboard-shell [data-sidebar="menu-button"][data-active="true"]::before {
-  content: "";
-  position: absolute; left: 0; top: 22%; bottom: 22%;
-  width: 2px; border-radius: 0 2px 2px 0;
-  background: hsl(var(--primary));
-  box-shadow: 0 0 8px hsl(var(--primary) / 0.6);
+.dark .dashboard-shell [data-sidebar="menu-button"][data-active="true"] {
+  background: rgba(245, 230, 66, 0.14);
+  color: #F5E642;
 }
 
-/* Reusable monospace eyebrow for section headers — the techy accent */
 .dashboard-shell .d-eyebrow {
-  font-family: 'Space Mono', monospace;
-  font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em;
-  color: hsl(var(--primary) / 0.8);
+  font-family: 'JetBrains Mono', 'Space Mono', monospace;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: hsl(var(--muted-foreground));
 }
 
-/* DNA page title — a neon accent marker + crisp type on every dashboard page. */
 .dashboard-shell .d-page-title {
   position: relative;
-  padding-left: 14px;
-  letter-spacing: -0.02em;
-}
-.dashboard-shell .d-page-title::before {
-  content: "";
-  position: absolute; left: 0; top: 12%; bottom: 12%;
-  width: 3px; border-radius: 3px;
-  background: hsl(var(--primary));
-  box-shadow: 0 0 10px hsl(var(--primary) / 0.55);
+  letter-spacing: -0.028em;
 }

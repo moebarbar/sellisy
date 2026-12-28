@@ -4,7 +4,8 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 import { StoreProvider, useActiveStore } from "@/lib/store-context";
 import { getStorePublicUrl } from "@/lib/utils";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/dashboard/sidebar";
+import { AppSidebar, CreateStoreDialog } from "@/components/dashboard/sidebar";
+import { AskGovernorPill } from "@/components/crew/AskGovernorPill";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,22 +19,14 @@ import { Store, ChevronsUpDown, Check, Plus, ExternalLink } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
-import { CreateStoreDialog } from "@/components/dashboard/sidebar";
 import { TrialBanner } from "@/components/dashboard/trial-banner";
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  // Gate rendering on Clerk's auth state directly. Using the local
-  // /api/auth/user record introduced a redirect loop: Clerk completes auth
-  // and lands on /dashboard before the backend has finished provisioning
-  // the local user row, so user is briefly null and we'd bounce back to
-  // /auth, where Clerk would redirect us to /dashboard, etc.
   const { isLoaded, isSignedIn } = useUser();
 
-  // Dashboard pages must never be indexed — they're behind auth and contain
-  // owner-private state. The server middleware also stamps a noindex meta
-  // for /dashboard/* but this is a safety net for client-side navigation.
   usePageMeta({ noindex: true });
 
   if (!isLoaded) {
@@ -53,27 +46,58 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
 
   const style = {
-    "--sidebar-width": "14rem",
-    "--sidebar-width-icon": "3rem",
+    "--sidebar-width": "15rem",
+    "--sidebar-width-icon": "3.25rem",
   };
 
   return (
     <AgeRequiredGate>
-    <StoreProvider>
-      <SidebarProvider style={style as React.CSSProperties}>
-        <div className="dashboard-shell flex h-screen w-full">
-          <AppSidebar />
-          <div className="flex flex-col flex-1 min-w-0">
-            <DashboardHeader />
-            <TrialBanner />
-            <main className="flex-1 overflow-auto">
-              {children}
-            </main>
+      <StoreProvider>
+        <SidebarProvider style={style as React.CSSProperties}>
+          <div className="dashboard-shell flex h-screen w-full">
+            <AppSidebar />
+            <div className="flex flex-col flex-1 min-w-0">
+              <DashboardHeader />
+              <TrialBanner />
+              <main className="flex-1 overflow-auto pb-20">
+                {children}
+              </main>
+            </div>
+            <DashboardGovernorConcierge />
           </div>
-        </div>
-      </SidebarProvider>
-    </StoreProvider>
+        </SidebarProvider>
+      </StoreProvider>
     </AgeRequiredGate>
+  );
+}
+
+function DashboardGovernorConcierge() {
+  const { activeStoreId } = useActiveStore();
+  const { data: actions } = useQuery<{ id: string; status: string }[]>({
+    queryKey: ["/api/stores", activeStoreId, "agent-actions"],
+    queryFn: async () => (await apiRequest("GET", `/api/stores/${activeStoreId}/agent-actions`)).json(),
+    enabled: !!activeStoreId,
+    staleTime: 20_000,
+  });
+  const { data: economy } = useQuery<{ revenueCents: number }>({
+    queryKey: ["/api/stores", activeStoreId, "economy"],
+    queryFn: async () => (await apiRequest("GET", `/api/stores/${activeStoreId}/economy`)).json(),
+    enabled: !!activeStoreId,
+    staleTime: 30_000,
+  });
+
+  const pendingMovesCount = (actions ?? []).filter((a) => a.status === "pending").length;
+  const economyValueText =
+    economy && economy.revenueCents > 0
+      ? `$${(economy.revenueCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+      : undefined;
+
+  return (
+    <AskGovernorPill
+      mode="dashboard"
+      pendingMovesCount={pendingMovesCount}
+      economyValueText={economyValueText}
+    />
   );
 }
 
@@ -98,10 +122,10 @@ function DashboardHeader() {
       e.preventDefault();
       toast({
         title: "No products imported yet",
-        description: "Import products from the Library first, then publish them to make your storefront visible.",
+        description: "Import products from the Vault or create a Sublevel first, then publish them to go live.",
         action: (
           <Button variant="outline" size="sm" onClick={() => navigate("/dashboard/library")} data-testid="button-toast-go-library">
-            Go to Library
+            Open 200+ Vault
           </Button>
         ),
       });
@@ -121,7 +145,7 @@ function DashboardHeader() {
 
   return (
     <>
-      <header className="flex items-center justify-between gap-2 px-3 py-2 border-b bg-background sticky top-0 z-50">
+      <header className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-card/85 backdrop-blur-md sticky top-0 z-40">
         <div className="flex items-center gap-2 min-w-0">
           <SidebarTrigger data-testid="button-sidebar-toggle" />
 
@@ -129,11 +153,11 @@ function DashboardHeader() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="gap-2 font-semibold text-base min-w-0"
+                className="gap-2 font-semibold text-sm sm:text-base min-w-0 rounded-xl"
                 data-testid="button-store-switcher"
               >
                 <Store className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="truncate max-w-[200px]">
+                <span className="truncate max-w-[180px] sm:max-w-[220px]">
                   {activeStore ? activeStore.name : "Select a store"}
                 </span>
                 <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
@@ -173,22 +197,28 @@ function DashboardHeader() {
 
           {activeStore && (
             <span
-              className="hidden sm:inline-flex items-center rounded-md px-2 py-1 text-[11px]"
-              style={{ fontFamily: "'Space Mono', monospace", letterSpacing: "0.02em", color: "hsl(var(--primary) / 0.85)", background: "hsl(var(--primary) / 0.06)", border: "1px solid hsl(var(--primary) / 0.18)" }}
+              className="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] bg-muted text-muted-foreground border border-border"
               data-testid="badge-store-url"
             >
-              {activeStore.customDomain && activeStore.domainStatus === "active" ? activeStore.customDomain : `/s/${activeStore.slug}`}
+              {activeStore.customDomain && activeStore.domainStatus === "active"
+                ? activeStore.customDomain
+                : `/s/${activeStore.slug}`}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {activeStore && (
-            <a href={getStorePublicUrl(activeStore)} target="_blank" rel="noopener noreferrer" onClick={handleStorefrontClick}>
+            <a
+              href={getStorePublicUrl(activeStore)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleStorefrontClick}
+            >
               <Button
                 size="sm"
                 variant="outline"
-                className="gap-1.5 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
+                className="gap-1.5 rounded-full text-xs font-semibold"
                 data-testid="button-header-storefront"
               >
                 <ExternalLink className="h-3.5 w-3.5" />

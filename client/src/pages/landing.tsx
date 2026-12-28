@@ -1,54 +1,26 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { analyticsAllowed, onConsentChange } from "@/lib/consent";
 import { Navbar } from "@/components/landing/navbar";
 import { HeroSection } from "@/components/landing/hero-section";
 import { TickerBar } from "@/components/landing/ticker-bar";
-import { StatsSection } from "@/components/landing/stats-section";
-import { LibrarySection } from "@/components/landing/library-section";
-import { TemplatesSection } from "@/components/landing/templates-section";
-import { PortalSection } from "@/components/landing/portal-section";
-import { CreatorSection } from "@/components/landing/creator-section";
-import { AnalyticsSection } from "@/components/landing/analytics-section";
-import { HowItWorksSection } from "@/components/landing/how-it-works-section";
-import { FeaturesSection } from "@/components/landing/features-section";
-import { StoresSection } from "@/components/landing/stores-section";
+import { CrewSection } from "@/components/landing/crew-section";
+import { SublevelsShowcase } from "@/components/landing/sublevels-showcase";
+import { EconomyBriefingSection } from "@/components/landing/economy-briefing-section";
 import { PricingSection } from "@/components/landing/pricing-section";
+import { VersusGrid } from "@/components/landing/versus-grid";
 import { FinalCTA } from "@/components/landing/final-cta";
 import { Footer } from "@/components/landing/footer";
+import { AskGovernorPill } from "@/components/crew/AskGovernorPill";
 
 export default function LandingPage() {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!wrapperRef.current) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("s-revealed");
-          }
-        });
-      },
-      { threshold: 0.15 }
-    );
-
-    const els = wrapperRef.current.querySelectorAll(".s-reveal");
-    els.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
   useEffect(() => {
     document.documentElement.style.scrollBehavior = "smooth";
-    return () => { document.documentElement.style.scrollBehavior = ""; };
+    return () => {
+      document.documentElement.style.scrollBehavior = "";
+    };
   }, []);
 
-  // Analyio marketing-attribution pixel. Scoped to the landing page only —
-  // dashboard and tenant storefronts deliberately don't fire it (different
-  // audiences, different data, multi-tenant privacy concern).
-  //
-  // CONSENT-GATED: the script is injected only after the visitor explicitly
-  // allows analytics (lib/consent). No answer, a decline, or a Global Privacy
-  // Control signal all mean it never loads.
+  // Consent-gated Analyio marketing-attribution pixel (landing page only)
   useEffect(() => {
     const PIXEL_ID = "analyio-pixel";
     const load = () => {
@@ -64,37 +36,37 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div ref={wrapperRef} className="landing-page" data-testid="landing-page">
-      <div className="s-ambient-wrap" aria-hidden="true">
-        <div className="s-ambient-orb s-ambient-orb--yellow" />
-        <div className="s-ambient-orb s-ambient-orb--teal" />
-        <div className="s-ambient-orb s-ambient-orb--pink" />
-      </div>
+    <div
+      className="min-h-screen text-[#141416] overflow-x-hidden"
+      style={{
+        backgroundColor: "#F7F5EE",
+        backgroundImage: "radial-gradient(rgba(20, 20, 22, 0.085) 1.15px, transparent 1.4px)",
+        backgroundSize: "22px 22px",
+        fontFamily: "'Plus Jakarta Sans', 'DM Sans', 'Inter', system-ui, sans-serif",
+      }}
+      data-testid="landing-page"
+    >
       <Navbar />
-      <HeroSection />
-      <TickerBar />
-      <StatsSection />
-      <div id="products">
-        <LibrarySection />
-      </div>
-      <TemplatesSection />
-      <StoresSection />
-      <PortalSection />
-      <div id="create">
-        <CreatorSection />
-      </div>
-      <AnalyticsSection />
-      <div id="how-it-works">
-        <HowItWorksSection />
-      </div>
-      <div id="features">
-        <FeaturesSection />
-      </div>
-      <div id="pricing">
-        <PricingSection />
-      </div>
-      <FinalCTA />
-      <Footer promptForConsent />
+      <main>
+        <HeroSection />
+        <TickerBar />
+        <CrewSection />
+        <SublevelsShowcase />
+        <EconomyBriefingSection />
+
+        {/* Obsidian Power Band housing Pricing, Competitive Wedge & Footer */}
+        <div className="landing-page" style={{ background: "#0B0B0D", color: "#F7F5EE" }}>
+          <div id="pricing">
+            <PricingSection />
+          </div>
+          <div id="features" className="pb-10">
+            <VersusGrid />
+          </div>
+          <FinalCTA />
+          <Footer promptForConsent />
+        </div>
+      </main>
+      <AskGovernorPill mode="landing" />
     </div>
   );
 }

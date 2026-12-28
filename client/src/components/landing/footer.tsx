@@ -68,14 +68,14 @@ export function Footer({ promptForConsent = false }: { promptForConsent?: boolea
               className="s-body"
               style={{
                 fontSize: 14,
-                color: "rgba(250,250,245,0.55)",
+                color: "rgba(250,250,245,0.62)",
                 lineHeight: 1.7,
-                maxWidth: 380,
+                maxWidth: 400,
               }}
             >
-              Increase your GDP &mdash; your share of the digital economy.
-              Connect your own Stripe or PayPal, keep 100% of every sale. Built
-              for people who&rsquo;d rather not give up 10%.
+              Grow your own economy &mdash; one customer, a lifetime of income.
+              Sell alive Sublevels and digital products with The Governor&apos;s
+              AI crew, connect your own Stripe or PayPal, and keep 100% of every sale.
             </p>
           </div>
 

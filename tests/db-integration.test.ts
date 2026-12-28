@@ -466,7 +466,7 @@ describe("growth agent (real DB)", () => {
     await order(storeId, "late@x.co", 40, 2000);
     await order(storeId, "late@x.co", 1, 7000);        // no email was sent to them
     await order(storeId, "once@x.co", 30, 1000);
-    const sentAt = new Date(Date.now() - 10 * 86_400_000);
+    const sentAt = new Date(NOW.getTime() - 10 * 86_400_000); // relative to the same fixed clock as the orders
     await h.db.insert(customerTouches).values({ storeId, email: "back@x.co", kind: "next_step", period: "2026-11", status: "sent", sentAt });
     await h.db.insert(customerTouches).values({ storeId, email: "late@x.co", kind: "next_step", period: "2026-11", status: "skipped" });
     const e = await storeEconomy(storeId);

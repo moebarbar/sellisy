@@ -1,124 +1,75 @@
+import { ArrowRight } from "lucide-react";
+import { CrewAvatar } from "@/components/crew/CrewAvatar";
+
 export function FinalCTA() {
   return (
     <section
-      data-testid="final-cta"
-      style={{
-        padding: "clamp(80px, 12vw, 160px) 24px",
-        position: "relative",
-        display: "flex",
-        flexDirection: "column" as const,
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center",
-        overflow: "hidden",
-      }}
+      className="s-obsidian-card py-24 px-5 sm:px-6 text-center"
+      data-testid="section-final-cta"
     >
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            width: 300,
-            height: 300,
-            marginTop: -150,
-            marginLeft: -150,
-            borderRadius: "50%",
-            border: "1.5px solid rgba(245,230,66,0.1)",
-            animation: `s-expand-ring 4s ease-out ${i}s infinite`,
-            pointerEvents: "none" as const,
-          }}
-        />
-      ))}
-
       <div
+        aria-hidden="true"
+        className="s-ambient-orb"
         style={{
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          width: 600,
-          height: 600,
-          marginTop: -300,
-          marginLeft: -300,
-          background: "radial-gradient(circle, rgba(245,230,66,0.08) 0%, transparent 70%)",
-          pointerEvents: "none" as const,
+          width: 420,
+          height: 420,
+          top: -120,
+          left: "15%",
+          background: "radial-gradient(circle, rgba(245,230,66,0.16) 0%, transparent 70%)",
+          animation: "s-ambient-drift-1 50s ease-in-out infinite",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="s-ambient-orb"
+        style={{
+          width: 360,
+          height: 360,
+          bottom: -100,
+          right: "15%",
+          background: "radial-gradient(circle, rgba(255,60,172,0.14) 0%, transparent 70%)",
+          animation: "s-ambient-drift-2 60s ease-in-out infinite",
         }}
       />
 
-      <div style={{ position: "relative", zIndex: 2 }}>
-        <h2
-          className="s-heading"
-          data-testid="final-cta-headline"
-          style={{ fontSize: "clamp(40px, 10vw, 120px)", marginBottom: 24, lineHeight: 0.95 }}
-        >
-          <span style={{ color: "var(--s-white)", display: "block" }}>YOUR STORE</span>
-          <span style={{ color: "var(--s-yellow)", display: "block" }}>STARTS</span>
-          <span
-            style={{
-              display: "block",
-              color: "transparent",
-              WebkitTextStroke: "2px var(--s-white)",
-            }}
-          >
-            TODAY.
-          </span>
+      <div className="relative z-10 max-w-2xl mx-auto space-y-6">
+        <div className="flex justify-center">
+          <div className="inline-flex items-center gap-3 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2">
+            <CrewAvatar id="governor" size={34} ringWidth={1.5} />
+            <span className="text-xs sm:text-sm text-[#D4D0C5]">
+              “You build the product. We grow the economy. And we report every move to you.”
+            </span>
+          </div>
+        </div>
+
+        <h2 className="s-font-display text-5xl sm:text-7xl font-extrabold leading-[0.95] text-[#F7F5EE]">
+          Grow your own <span className="text-[#F5E642]">economy.</span>
         </h2>
 
-        <p
-          className="s-body"
-          style={{
-            color: "rgba(250,250,245,0.5)",
-            fontSize: 17,
-            marginBottom: 48,
-            maxWidth: 460,
-            marginLeft: "auto",
-            marginRight: "auto",
-          }}
-        >
-          Pick a plan. Connect your payments. Start increasing your GDP in minutes.
+        <p className="text-base sm:text-lg text-[#D4D0C5] max-w-lg mx-auto">
+          Start your 14-day free trial with no credit card. Connect Stripe or PayPal, keep 100% of every sale, and put your crew to work this week.
         </p>
 
-        <div style={{ display: "flex", gap: 20, justifyContent: "center", flexWrap: "wrap" as const }}>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <a
-            href="#pricing"
-            data-testid="cta-final-start"
-            style={{
-              display: "inline-block",
-              padding: "16px 40px",
-              borderRadius: 10,
-              background: "var(--s-yellow)",
-              color: "var(--s-black)",
-              fontFamily: "'Space Mono', monospace",
-              fontSize: 14,
-              textTransform: "uppercase" as const,
-              letterSpacing: 1,
-              textDecoration: "none",
-              fontWeight: 700,
-            }}
+            href="/auth"
+            className="inline-flex items-center gap-2 rounded-full bg-[#F5E642] text-[#141416] px-8 py-4 text-sm sm:text-base font-bold shadow-lg hover:brightness-105 transition-all"
+            data-testid="button-final-cta"
           >
-            Get Started →
+            Meet my crew free
+            <ArrowRight className="h-4 w-4" />
           </a>
           <a
-            href="#pricing"
-            data-testid="cta-final-demo"
-            style={{
-              display: "inline-block",
-              padding: "16px 40px",
-              borderRadius: 10,
-              background: "transparent",
-              border: "1.5px solid rgba(250,250,245,0.15)",
-              color: "var(--s-white)",
-              fontFamily: "'Space Mono', monospace",
-              fontSize: 14,
-              textTransform: "uppercase" as const,
-              letterSpacing: 1,
-              textDecoration: "none",
-            }}
+            href="/discover"
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 text-[#F7F5EE] px-7 py-4 text-sm sm:text-base font-semibold hover:bg-white/10 transition-colors"
           >
-            See the Demo →
+            Explore live stores
           </a>
         </div>
+
+        <p className="font-mono text-xs text-[#9E9A8E]">
+          14-day free trial · 0% platform fees · Cancel any time
+        </p>
       </div>
     </section>
   );

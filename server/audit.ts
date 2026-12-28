@@ -79,13 +79,12 @@ export function audit(payload: AuditPayload): void {
  * Never includes body content.
  */
 export function auditMeta(req: { headers: Record<string, string | string[] | undefined>; ip?: string; socket?: { remoteAddress?: string } }) {
-  // Trust only Cloudflare's CF-Connecting-IP (set at our edge) or req.ip
-  // (Express, honoring `trust proxy`). The leftmost X-Forwarded-For token is
-  // client-supplied and spoofable — using it lets an attacker forge the IP in
-  // security audit logs.
-  const cf = req.headers["cf-connecting-ip"];
-  const ip = (typeof cf === "string" && cf.trim())
-    || req.ip
+  // req.ip only. It is resolved by the `trust proxy` rule in
+  // server/lib/client-ip.ts, which cannot be steered by request headers.
+  // CF-Connecting-IP and X-Forwarded-For are NOT read here: anyone who reaches
+  // the server directly can send them, which would let an attacker forge the
+  // address recorded in security audit logs.
+  const ip = req.ip
     || req.socket?.remoteAddress
     || "unknown";
   const userAgent = (req.headers["user-agent"] as string | undefined) || "unknown";

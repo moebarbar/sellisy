@@ -1,89 +1,132 @@
-import { CommandPreview } from "./command-preview";
-
-function GrainOverlay() {
-  return (
-    <svg className="s-grain" width="100%" height="100%">
-      <filter id="grain">
-        <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="4" stitchTiles="stitch" />
-      </filter>
-      <rect width="100%" height="100%" filter="url(#grain)" />
-    </svg>
-  );
-}
+import { useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { LifetimeLedgerCard, DEMO_LIFETIME_LEDGER } from "@/components/crew/LifetimeLedgerCard";
+import { CrewAvatar } from "@/components/crew/CrewAvatar";
 
 export function HeroSection() {
+  const [niche, setNiche] = useState("");
+  const trimmed = niche.trim();
+
+  const handleStart = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (trimmed) {
+      try {
+        sessionStorage.setItem("sellisy_onboarding_niche", trimmed);
+      } catch {}
+    }
+    window.location.href = "/auth";
+  };
+
   return (
-    <section className="relative overflow-hidden" data-testid="section-hero" style={{ paddingTop: 132, paddingBottom: 88 }}>
-      <GrainOverlay />
-      <div className="s-hero-grid" />
+    <section
+      className="relative overflow-hidden pt-28 pb-16 sm:pt-32 sm:pb-24"
+      data-testid="section-hero"
+    >
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 relative z-10">
+        <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
+          {/* Left Copy Column */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#141416]/20 bg-white px-3.5 py-1.5 shadow-xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-600 animate-pulse" />
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#141416]">
+                AI agents for creator economies · 0% platform fee
+              </span>
+            </div>
 
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px", position: "relative", zIndex: 10 }}>
-        <div style={{ textAlign: "center", maxWidth: 840, margin: "0 auto" }}>
-          <div
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-8"
-            style={{ border: "1px solid rgba(245,230,66,0.3)", background: "rgba(245,230,66,0.04)" }}
-          >
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--s-yellow)", animation: "s-pulse-dot 1.5s infinite" }} />
-            <span className="s-label" style={{ color: "var(--s-yellow)", fontSize: "11px" }}>Your share of the digital economy</span>
-          </div>
-
-          <h1
-            className="s-heading"
-            data-testid="hero-heading"
-            style={{ fontSize: "clamp(46px, 8vw, 96px)", lineHeight: 0.98, color: "var(--s-white)", marginBottom: 24 }}
-          >
-            Increase Your
-            <br />
-            <span style={{ color: "var(--s-yellow)" }}>GDP.</span>
-          </h1>
-
-          <p
-            className="s-body"
-            style={{ fontSize: "clamp(15px, 1.8vw, 18px)", lineHeight: 1.7, opacity: 0.6, maxWidth: 560, margin: "0 auto 32px" }}
-          >
-            Your income is your <strong style={{ color: "var(--s-white)", fontWeight: 600 }}>personal GDP</strong> &mdash; and it&rsquo;s yours to grow. Sell templates, guides, and courses, launch a store in minutes, connect Stripe or PayPal, and keep 100% of every sale.
-          </p>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, justifyContent: "center", marginBottom: 44 }}>
-            <a
-              href="#pricing"
-              className="cta-mono inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-200 hover:brightness-110"
-              style={{ background: "var(--s-yellow)", color: "var(--s-black)", fontSize: "12px", boxShadow: "0 0 30px rgba(245,230,66,0.15)" }}
-              data-testid="button-hero-cta"
+            <h1
+              className="s-font-display text-5xl sm:text-7xl font-extrabold leading-[0.94] tracking-[-0.035em] text-[#141416]"
+              data-testid="hero-heading"
             >
-              Start Earning Free
-            </a>
-            <a
-              href="#products"
-              className="s-label inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-200 group"
-              style={{ border: "1px solid rgba(250,250,245,0.15)", color: "var(--s-white)", fontSize: "12px", background: "rgba(255,255,255,0.03)" }}
-              data-testid="button-hero-demo"
-            >
-              Browse Products
-              <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">&rarr;</span>
-            </a>
-          </div>
+              Grow your own{" "}
+              <span className="inline-block rounded-2xl bg-[#F5E642] px-3 py-0.5 text-[#141416] border-[1.5px] border-[#141416] shadow-[4px_4px_0_#141416] -rotate-1">
+                economy.
+              </span>
+            </h1>
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 24, justifyContent: "center" }}>
-            {[
-              { value: "200+", label: "Digital Products" },
-              { value: "5 min", label: "Store Setup" },
-              { value: "$0", label: "Platform Fees" },
-            ].map((stat) => (
-              <div key={stat.label} style={{ display: "flex", alignItems: "center", gap: 8 }} data-testid={`hero-stat-${stat.label.toLowerCase().replace(/\s+/g, "-")}`}>
-                <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 18, fontWeight: 700, color: "var(--s-yellow)" }}>
-                  {stat.value}
-                </span>
-                <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 11, color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: 1 }}>
-                  {stat.label}
-                </span>
+            <p className="text-base sm:text-xl text-[#3D3A34] max-w-xl leading-relaxed">
+              Other platforms stop at the checkout. <strong className="text-[#141416]">Sellisy starts there.</strong>{" "}
+              Sell alive interactive products while The Governor&apos;s crew looks after every buyer and turns one sale into a lifetime of income.
+            </p>
+
+            {/* Interactive Niche Crew Assembler */}
+            <form onSubmit={handleStart} className="space-y-3 max-w-xl">
+              <label
+                htmlFor="hero-niche-input"
+                className="block text-sm font-semibold text-[#141416]"
+              >
+                What do you sell?
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  id="hero-niche-input"
+                  type="text"
+                  value={niche}
+                  onChange={(e) => setNiche(e.target.value)}
+                  placeholder="Templates, courses, Sublevels, coaching, presets…"
+                  className="flex-1 h-14 px-4 rounded-2xl border-[1.5px] border-[#141416] bg-white text-[#141416] placeholder:text-[#7A756B] text-base focus:outline-none focus:ring-2 focus:ring-[#F5E642]"
+                />
+                <button
+                  type="submit"
+                  className="h-14 px-6 rounded-2xl border-[1.5px] border-[#141416] bg-[#F5E642] text-[#141416] font-bold text-base shadow-[0_4px_0_#141416] hover:-translate-y-0.5 active:translate-y-0.5 transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                  data-testid="button-hero-cta"
+                >
+                  Meet my crew
+                  <ArrowRight className="h-4 w-4" />
+                </button>
               </div>
-            ))}
+
+              {/* Dynamic Governor preview strip */}
+              <div className="flex items-center gap-3 rounded-2xl border border-[#141416]/12 bg-white/90 px-4 py-3 text-xs sm:text-[13px] text-[#3D3A34]">
+                <CrewAvatar id="governor" size={34} pokeable ringWidth={1.5} />
+                <p className="leading-snug">
+                  <strong className="text-[#141416]">The Governor: </strong>
+                  {trimmed ? (
+                    <>
+                      We&apos;ll package <em>&ldquo;{trimmed}&rdquo;</em> into an alive Sublevel, welcome every buyer 24/7, and bring them back automatically.
+                    </>
+                  ) : (
+                    <>
+                      Nothing to sell yet? Start with{" "}
+                      <a href="/products" className="font-semibold text-[#141416] underline underline-offset-2" data-testid="button-hero-demo">
+                        200+ done-for-you products
+                      </a>{" "}
+                      in the Vault.
+                    </>
+                  )}
+                </p>
+              </div>
+            </form>
+
+            {/* Proof Pills */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-[#55524A]">
+              <span className="inline-flex items-center gap-1.5" data-testid="hero-stat-trial">
+                <Check className="h-4 w-4 text-emerald-700" /> 14-day free trial (no card)
+              </span>
+              <span className="inline-flex items-center gap-1.5" data-testid="hero-stat-platform-fees">
+                <Check className="h-4 w-4 text-emerald-700" /> Keep 100% via Stripe or PayPal
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-emerald-700" /> You approve every move
+              </span>
+            </div>
+          </div>
+
+          {/* Right Signature Asset — Live-Ticking Lifetime Ledger */}
+          <div className="lg:col-span-5 flex justify-center">
+            <div className="w-full max-w-[440px] s-float-card" style={{ ["--card-rotate" as string]: "1deg" }}>
+              <LifetimeLedgerCard
+                customerName="Dana R."
+                subtitle="Customer since March · illustrative journey"
+                referenceCode="CUSTOMER #0412"
+                entries={DEMO_LIFETIME_LEDGER}
+                firstSaleCents={1900}
+                totalCents={36700}
+                animateOnMount
+                showReplay
+              />
+            </div>
           </div>
         </div>
-
-        {/* Live product preview — the Command Center, shown not told */}
-        <CommandPreview />
       </div>
     </section>
   );

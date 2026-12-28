@@ -8,6 +8,21 @@ import path from "path";
 
 // ─── Helpers ──────────────────────────────────────────────────────────
 
+/**
+ * JSON that is safe to place inside a <script> element. JSON.stringify alone
+ * is not: a product title containing "</script>" would end the element and
+ * let the rest run as HTML. Escaping <, > and & as \uXXXX keeps the JSON
+ * identical when parsed, and inert to the HTML parser.
+ */
+export function jsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 function escapeHtml(str: string): string {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -25,8 +40,11 @@ function truncateDescription(text: string, maxLen = 160): string {
 }
 
 function absoluteUrl(req: Request, path: string): string {
-  const host = req.get("host") || "sellisy.com";
-  const proto = (req.headers["x-forwarded-proto"] as string) || req.protocol || "https";
+  // The Host header is chosen by the client. Only a plain hostname (with an
+  // optional port) is echoed into canonical and social-preview URLs.
+  const rawHost = req.get("host") || "";
+  const host = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(rawHost) ? rawHost : "sellisy.com";
+  const proto = req.headers["x-forwarded-proto"] === "http" ? "http" : req.headers["x-forwarded-proto"] === "https" ? "https" : req.protocol || "https";
   return `${proto}://${host}${path.startsWith("/") ? path : "/" + path}`;
 }
 
@@ -123,7 +141,7 @@ function renderAffiliateTrackingScript(storeSlug: string): string {
   // then strips ?ref= from the URL so the buyer doesn't share someone else's code.
   // Slug is templated as a JS string literal; the server constrains slugs to
   // lowercase alphanumeric+dashes so no escaping concerns.
-  const safeSlug = JSON.stringify(storeSlug);
+  const safeSlug = jsonForScript(storeSlug);
   return `<script>
 (function(){try{
   var p=new URLSearchParams(location.search);
@@ -178,7 +196,7 @@ ${img ? `<meta name="twitter:image" content="${img}">
 ${b.articlePublishedTime ? `<meta property="article:published_time" content="${escapeHtml(b.articlePublishedTime)}">` : ""}
 ${b.articleModifiedTime ? `<meta property="article:modified_time" content="${escapeHtml(b.articleModifiedTime)}">` : ""}
 ${b.articleAuthor ? `<meta property="article:author" content="${escapeHtml(b.articleAuthor)}">` : ""}
-${jsonLdArr.map(j => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n")}
+${jsonLdArr.map(j => `<script type="application/ld+json">${jsonForScript(j)}</script>`).join("\n")}
 ${b.storefrontSlug ? renderAffiliateTrackingScript(b.storefrontSlug) : ""}
 `.trim();
 }

@@ -9,6 +9,7 @@ initSentry();
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { trustProxy } from "./lib/client-ip";
 import { WebhookHandlers } from './webhookHandlers';
 import { runStartupCheck } from "./integrity";
 import { injectOgTags } from "./og-tags";
@@ -28,22 +29,14 @@ const httpServer = createServer(app);
 // Remove fingerprinting header
 app.disable("x-powered-by");
 
-// How many reverse proxies sit in front of this container, so req.ip and
-// express-rate-limit resolve the real client IP instead of a proxy's.
-//
-//   1 (default)  Coolify's proxy (Traefik/Caddy) only.
-//   2            Cloudflare (orange cloud) in front of Coolify's proxy. Only
-//                set this if the server's firewall accepts web traffic from
-//                Cloudflare's IP ranges alone; otherwise a client connecting
-//                straight to the server could forge its address.
-//
-// Too low: every visitor behind the extra proxy shares one rate-limit bucket.
-// Too high: clients can spoof their IP. Set explicitly here rather than
-// relying on setupAuth() to configure it.
-// Security-sensitive IP reads additionally prefer Cloudflare's CF-Connecting-IP
-// (see audit.ts / affiliate.ts).
+// Whose address is req.ip? See server/lib/client-ip.ts. In short: our own
+// proxy hops (TRUST_PROXY_HOPS, default 1 = Coolify's proxy) and Cloudflare's
+// published addresses are skipped; the first address that is neither is the
+// visitor. Forged X-Forwarded-For or CF-Connecting-IP headers cannot change
+// it, and it is correct with or without Cloudflare in front, so rate limits,
+// audit logs and affiliate click counts all key on the real visitor.
 const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? "1", 10);
-app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops >= 0 && trustProxyHops <= 5 ? trustProxyHops : 1);
+app.set("trust proxy", trustProxy(Number.isInteger(trustProxyHops) && trustProxyHops >= 0 && trustProxyHops <= 5 ? trustProxyHops : 1));
 
 // Canonicalize www → apex. www.sellisy.com currently 404s; any inbound link to
 // it loses equity and breaks for users. 301 to the apex, preserving path+query.

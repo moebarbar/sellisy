@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import { PDFDocument, rgb, StandardFonts, PageSizes } from "pdf-lib";
 
 export interface CertificateParams {
@@ -160,7 +161,9 @@ export function generateVerificationCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let out = "";
   for (let i = 0; i < 12; i++) {
-    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+    // Cryptographic randomness: Math.random() output can be predicted from a
+    // few observed codes, which would let someone guess other learners' codes.
+    out += alphabet[randomInt(alphabet.length)];
     if (i === 3 || i === 7) out += "-";
   }
   return out; // e.g. "ABCD-EFGH-JKLM"

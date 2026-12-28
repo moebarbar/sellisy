@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CrewEmptyState } from "@/components/dashboard/crew-empty-state";
+import { LifetimeLedgerCard, type LedgerEntry } from "@/components/crew/LifetimeLedgerCard";
 import { SignalStat, SIGNAL_ACCENTS } from "@/components/dashboard/signal-stat";
 import {
   Users,
@@ -340,28 +341,47 @@ export default function CustomersPage() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <User className="h-5 w-5" />
-                Customer Details
+                Customer Memory &amp; Lifetime Ledger
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-12 w-12 rounded-full bg-primary/10 text-primary font-bold">
-                  {selectedCustomer.name
-                    ? selectedCustomer.name
-                        .split(" ")
-                        .map((w) => w[0])
-                        .join("")
-                        .toUpperCase()
-                        .slice(0, 2)
-                    : selectedCustomer.email[0].toUpperCase()}
-                </div>
-                <div>
-                  <p className="font-semibold text-lg" data-testid="text-detail-name">
-                    {selectedCustomer.name || "No name set"}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{selectedCustomer.email}</p>
-                </div>
-              </div>
+              <LifetimeLedgerCard
+                customerName={selectedCustomer.name || selectedCustomer.email}
+                subtitle={`${selectedCustomer.email} · Customer since ${new Date(selectedCustomer.createdAt).toLocaleDateString()}`}
+                referenceCode={`${selectedCustomer.orderCount} ORDER${selectedCustomer.orderCount === 1 ? "" : "S"}`}
+                totalCents={selectedCustomer.totalSpent}
+                entries={[
+                  ...(selectedCustomer.products.length > 0
+                    ? selectedCustomer.products.map((prod, i): LedgerEntry => ({
+                        crewId: i === 0 ? "sublevels" : "offers",
+                        agentLabel: i === 0 ? "Shelf" : "Repeat",
+                        action: `bought ${prod}`,
+                        badgeText: i === 0 ? "1ST SALE" : "RETURNED",
+                      }))
+                    : [
+                        {
+                          crewId: "governor" as const,
+                          agentLabel: "The Governor",
+                          action: "recorded buyer profile in Customer Memory",
+                          badgeText: "TRACKED",
+                        },
+                      ]),
+                  {
+                    crewId: "support",
+                    agentLabel: "Support",
+                    action: "portal access & download history active",
+                    badgeText: "PORTAL",
+                  },
+                  {
+                    crewId: "growth",
+                    agentLabel: "Growth",
+                    action: selectedCustomer.lastOrderDate
+                      ? `last active ${new Date(selectedCustomer.lastOrderDate).toLocaleDateString()}`
+                      : "ready for personal follow-up",
+                    badgeText: "MEMORY",
+                  },
+                ]}
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <Card>
@@ -386,46 +406,10 @@ export default function CustomersPage() {
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
-                  <CardContent className="p-3 flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">Customer Since</p>
-                      <p className="font-semibold text-sm">
-                        {new Date(selectedCustomer.createdAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-3 flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-xs text-muted-foreground">Last Purchase</p>
-                      <p className="font-semibold text-sm">
-                        {selectedCustomer.lastOrderDate
-                          ? new Date(selectedCustomer.lastOrderDate).toLocaleDateString()
-                          : "N/A"}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
               </div>
-
-              {selectedCustomer.products.length > 0 && (
-                <div>
-                  <p className="text-sm font-medium mb-2 flex items-center gap-1">
-                    <Package className="h-4 w-4" /> Products Purchased
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedCustomer.products.map((p, i) => (
-                      <Badge key={i} variant="secondary" className="text-xs">
-                        {p}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <span className="sr-only" data-testid="text-detail-name">
+                {selectedCustomer.name || "No name set"}
+              </span>
             </div>
           </DialogContent>
         )}

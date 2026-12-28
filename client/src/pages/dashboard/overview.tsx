@@ -3,7 +3,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useActiveStore } from "@/lib/store-context";
 import { getStorePublicUrl } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,19 +11,33 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/field-error";
 import { Link } from "wouter";
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { TemplateSelector } from "@/components/dashboard/template-selector";
 import { AiLaunchWizard } from "@/components/dashboard/ai-launch-wizard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fireConfetti } from "@/lib/confetti";
+import { CrewHeroBanner } from "@/components/crew/CrewHeroBanner";
+import { CrewAvatar } from "@/components/crew/CrewAvatar";
+import { CREW_BY_ID, crewForAgentKind, type CrewId } from "@/components/crew/crew-data";
 import {
-  Store, Package, ShoppingBag, DollarSign, TrendingUp, BarChart3,
-  Users, Rocket, Zap, Star, ArrowRight, Sparkles, Target,
-  Coffee, Flame, Moon as MoonIcon, Sun as SunIcon,
-  CheckCircle2, Circle, Palette, Share2, Loader2, ExternalLink,
-  CreditCard, Instagram, PenLine, Globe, Mail, Gift,
-  Megaphone, Heart, Video, Lightbulb, Copy,
+  Store,
+  Package,
+  Rocket,
+  ArrowRight,
+  Sparkles,
+  CheckCircle2,
+  Circle,
+  Loader2,
+  ExternalLink,
+  Check,
+  X,
+  Plus,
+  Layers3,
+  TrendingUp,
+  CreditCard,
+  Palette,
+  Play,
 } from "lucide-react";
 import { MilestoneCelebration } from "@/components/dashboard/milestone-celebration";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
@@ -37,60 +51,71 @@ interface Analytics {
   revenueByDate: Record<string, number>;
 }
 
-function getGreeting(): { text: string; icon: typeof Rocket; subtext: string } {
-  const hour = new Date().getHours();
-  if (hour < 5) return { text: "Burning the midnight oil", icon: MoonIcon, subtext: "Night owls build empires" };
-  if (hour < 9) return { text: "Rise and shine", icon: Coffee, subtext: "Early birds catch the sales" };
-  if (hour < 12) return { text: "Good morning", icon: SunIcon, subtext: "Let's make today count" };
-  if (hour < 17) return { text: "Good afternoon", icon: Flame, subtext: "You're in the zone" };
-  if (hour < 21) return { text: "Good evening", icon: Star, subtext: "Still crushing it" };
-  return { text: "Night mode activated", icon: MoonIcon, subtext: "The hustle never sleeps" };
+interface Economy {
+  customers: number;
+  repeatCustomers: number;
+  repeatRate: number;
+  revenueCents: number;
+  valuePerCustomerCents: number;
+  agent: { emailsSent: number; ordersAfter: number; earnedCents: number; aiCostMicros: number };
 }
 
-const motivations = [
-  "Every product you add is a revenue stream waiting to flow.",
-  "Your storefront is working for you 24/7 — even while you sleep.",
-  "The best time to launch was yesterday. The second best time is now.",
-  "Small stores become empires. Keep building.",
-  "Your next customer could be browsing right now.",
-  "Success is not final, failure is not fatal — it's the courage to continue that counts.",
-  "Small daily improvements lead to staggering long-term results.",
-  "Don't watch the clock; do what it does — keep going.",
-  "The secret to getting ahead is getting started.",
-  "Revenue is a byproduct of value. Focus on value.",
-  "You don't need a million customers. You need customers who feel like a million.",
-  "Build something people want, then tell them about it.",
-  "Consistency beats talent when talent doesn't show up.",
-  "Your store works while you sleep. Make sure it's stocked.",
-  "One product away from your first sale. Keep building.",
-  "The comeback is always stronger than the setback.",
-  "Progress, not perfection. Ship it.",
-  "Entrepreneurs are the only people who work 80 hours to avoid working 40.",
-  "Your next customer is out there searching for exactly what you sell.",
-  "Dream big. Start small. Act now.",
-  "The only limit to your impact is your imagination and commitment.",
-  "Done is better than perfect. Launch and iterate.",
-  "Every expert was once a beginner. Keep going.",
-  "Your digital empire starts with one product and one customer.",
-];
+interface AgentAction {
+  id: string;
+  tool: string;
+  preview: string;
+  status: string;
+  result: string | null;
+  createdAt: string;
+}
 
-function useCountUp(target: number, duration = 1200, enabled = true): number {
+interface AgentRow {
+  kind: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  autonomy: "ask" | "auto";
+  monthlyBudgetCents: number;
+  monthSpendMicros: number;
+  monthRuns: number;
+}
+
+const fmtUsd = (cents: number) =>
+  `$${(cents / 100).toLocaleString(undefined, {
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const fmtMicros = (micros: number) =>
+  `$${(micros / 1_000_000).toFixed(micros < 10_000 && micros > 0 ? 4 : 2)}`;
+
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 5) return "Late night studio";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function useCountUp(target: number, duration = 900, enabled = true): number {
   const [value, setValue] = useState(0);
   const prevTarget = useRef(0);
   useEffect(() => {
     const reducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (!enabled || target === 0 || reducedMotion) { setValue(target); return; }
+    if (!enabled || target === 0 || reducedMotion) {
+      setValue(target);
+      return;
+    }
     if (prevTarget.current === target) return;
     prevTarget.current = target;
     const start = performance.now();
-    const startVal = 0;
     const step = (now: number) => {
       const elapsed = now - start;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(startVal + (target - startVal) * eased));
+      setValue(Math.round(target * eased));
       if (progress < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -98,160 +123,99 @@ function useCountUp(target: number, duration = 1200, enabled = true): number {
   return value;
 }
 
-function AnimatedStatCard({
-  title,
-  value,
-  prefix = "",
-  suffix = "",
-  icon: Icon,
-  delay = 0,
-  testId,
-  accent = "245,230,66",
-}: {
-  title: string;
-  value: number;
-  prefix?: string;
-  suffix?: string;
-  icon: typeof DollarSign;
-  delay?: number;
-  testId: string;
-  /** rgb triple for the neon-triad accent (yellow / pink / teal / orange). */
-  accent?: string;
-}) {
-  const [visible, setVisible] = useState(false);
-  const animValue = useCountUp(value, 1200, visible);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), delay);
-    return () => clearTimeout(timer);
-  }, [delay]);
-
-  return (
-    <div
-      className={`relative overflow-hidden rounded-lg border bg-card transition-all duration-500 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"}`}
-      style={{ borderColor: `rgba(${accent},0.22)` }}
-    >
-      {/* neon top-edge + halftone glow corner — the DNA signature */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg, transparent, rgb(${accent}), transparent)` }} />
-      <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full" style={{ background: `radial-gradient(circle, rgba(${accent},0.18), transparent 70%)` }} />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1.4px)", backgroundSize: "5px 5px", color: `rgb(${accent})` }} />
-
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-2.5">
-          <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.16em", color: "hsl(var(--muted-foreground))" }}>
-            {title}
-          </span>
-          <div className="flex items-center justify-center h-8 w-8 rounded-md" style={{ background: `rgba(${accent},0.12)`, color: `rgb(${accent})` }}>
-            <Icon className="h-4 w-4" />
-          </div>
-        </div>
-        <div
-          data-testid={testId}
-          className="tabular-nums"
-          style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 46, lineHeight: 0.95, letterSpacing: "0.5px", color: "hsl(var(--foreground))" }}
-        >
-          {prefix}{animValue.toLocaleString()}{suffix}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// GDP milestone ladder — mirrors milestone-celebration.tsx thresholds so the
-// "Leveling up" bar and the celebration agree. Cents.
-const GDP_LADDER = [
-  { label: "First sale", cents: 1 },
-  { label: "$100", cents: 10_000 },
-  { label: "$1K", cents: 100_000 },
-  { label: "$5K", cents: 500_000 },
-  { label: "$10K", cents: 1_000_000 },
-  { label: "$50K", cents: 5_000_000 },
-  { label: "$100K", cents: 10_000_000 },
-];
-
 /**
- * Revenue Pulse — the Command Center's signature neon area chart. Renders real
- * daily revenue as a glowing yellow→pink line over a gradient fill, with a
- * pulsing "now" endpoint. No fabricated data: driven entirely by revenueEntries.
+ * Signature Sellisy Neon Revenue Pulse inside the Obsidian Economy Power Card.
  */
-function RevenuePulse({ entries, max, animate = true }: { entries: [string, number][]; max: number; animate?: boolean }) {
-  const W = 600, H = 150, PAD_X = 6, PAD_TOP = 14, PAD_BOTTOM = 6;
-  const n = entries.length;
-  const pts = entries.map(([, v], i) => {
+function RevenuePulse({
+  entries,
+  max,
+  animate = true,
+}: {
+  entries: [string, number][];
+  max: number;
+  animate?: boolean;
+}) {
+  const W = 520;
+  const H = 112;
+  const PAD_X = 6;
+  const PAD_TOP = 14;
+  const PAD_BOTTOM = 6;
+  const series =
+    entries.length >= 2
+      ? entries.map(([, v]) => v)
+      : [0, 0, 0, 0, 0, 0, 0];
+  const peak = Math.max(max, 1);
+  const n = series.length;
+  const pts = series.map((v, i) => {
     const x = n === 1 ? W / 2 : PAD_X + (i / (n - 1)) * (W - 2 * PAD_X);
-    const ratio = max > 0 ? v / max : 0;
+    const ratio = v / peak;
     const y = H - PAD_BOTTOM - ratio * (H - PAD_TOP - PAD_BOTTOM);
     return [x, y] as const;
   });
-  const linePath = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const linePath = pts
+    .map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join(" ");
   const areaPath = `${linePath} L ${pts[n - 1][0].toFixed(1)} ${H} L ${pts[0][0].toFixed(1)} ${H} Z`;
   const [ex, ey] = pts[n - 1];
-  const gridYs = [0.25, 0.5, 0.75].map((f) => PAD_TOP + f * (H - PAD_TOP - PAD_BOTTOM));
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-40" data-testid="chart-revenue" role="img" aria-label="Revenue over the last 14 days">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      className="w-full h-28"
+      data-testid="chart-revenue"
+      role="img"
+      aria-label="Revenue over the last 14 days"
+    >
       <defs>
-        <linearGradient id="rp-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F5E642" stopOpacity="0.32" />
-          <stop offset="55%" stopColor="#FF3CAC" stopOpacity="0.12" />
+        <linearGradient id="rp-fill-v2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#F5E642" stopOpacity="0.34" />
+          <stop offset="60%" stopColor="#FF3CAC" stopOpacity="0.14" />
           <stop offset="100%" stopColor="#FF3CAC" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id="rp-line" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id="rp-line-v2" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="#F5E642" />
+          <stop offset="65%" stopColor="#FF6B35" />
           <stop offset="100%" stopColor="#FF3CAC" />
         </linearGradient>
       </defs>
-      {gridYs.map((y) => (
-        <line key={y} x1="0" y1={y} x2={W} y2={y} stroke="currentColor" strokeOpacity="0.06" strokeWidth="1" className="text-foreground" />
-      ))}
-      <path d={areaPath} fill="url(#rp-fill)" className="dv-fade-in" />
-      <path d={linePath} fill="none" stroke="url(#rp-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 6px rgba(255,60,172,0.45))" }} />
-      {/* pulsing "now" endpoint (halted under prefers-reduced-motion) */}
-      <circle cx={ex} cy={ey} r="8" fill="#FF3CAC" opacity="0.25">
-        {animate && <animate attributeName="r" values="6;12;6" dur="2.4s" repeatCount="indefinite" />}
-        {animate && <animate attributeName="opacity" values="0.28;0.05;0.28" dur="2.4s" repeatCount="indefinite" />}
+      <path d={areaPath} fill="url(#rp-fill-v2)" />
+      <path
+        d={linePath}
+        fill="none"
+        stroke="url(#rp-line-v2)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ filter: "drop-shadow(0 0 6px rgba(255,60,172,0.45))" }}
+      />
+      <circle cx={ex} cy={ey} r="8" fill="#FF3CAC" opacity="0.28">
+        {animate && <animate attributeName="r" values="5;11;5" dur="2.4s" repeatCount="indefinite" />}
+        {animate && <animate attributeName="opacity" values="0.3;0.04;0.3" dur="2.4s" repeatCount="indefinite" />}
       </circle>
-      <circle cx={ex} cy={ey} r="3.5" fill="hsl(var(--background))" stroke="#FF3CAC" strokeWidth="2" style={{ filter: "drop-shadow(0 0 5px rgba(255,60,172,0.8))" }} />
+      <circle
+        cx={ex}
+        cy={ey}
+        r="3.5"
+        fill="#FFFFFF"
+        stroke="#FF3CAC"
+        strokeWidth="2"
+      />
     </svg>
   );
 }
 
-/**
- * GDP "Leveling up" bar — economic-GDP framing: shows how close the seller's
- * take-home is to the next earnings milestone. Real totalRevenue only.
- */
-function GdpLevelBar({ totalCents }: { totalCents: number }) {
-  const nextIdx = GDP_LADDER.findIndex((m) => totalCents < m.cents);
-  const next = nextIdx === -1 ? null : GDP_LADDER[nextIdx];
-  const prevCents = nextIdx <= 0 ? 0 : GDP_LADDER[nextIdx - 1].cents;
-  const pct = next
-    ? Math.min(100, Math.max(2, ((totalCents - prevCents) / (next.cents - prevCents)) * 100))
-    : 100;
-  const remaining = next ? Math.ceil((next.cents - totalCents) / 100) : 0;
-
+function MiniSpark({ color }: { color: string }) {
   return (
-    <div className="relative overflow-hidden rounded-lg border bg-card p-5" style={{ borderColor: "rgba(245,230,66,0.22)" }} data-testid="gdp-level-bar">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px" style={{ background: "linear-gradient(90deg, transparent, #F5E642, #FF3CAC, transparent)" }} />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.04]" style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1.4px)", backgroundSize: "5px 5px", color: "#F5E642" }} />
-      <div className="relative flex items-center justify-between gap-3 mb-3">
-        <div>
-          <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.16em", color: "hsl(var(--muted-foreground))" }}>
-            Your GDP · Leveling up
-          </span>
-          <p className="text-sm mt-1" style={{ color: "hsl(var(--foreground))" }}>
-            {next ? (
-              <>You're <span className="font-bold">${remaining.toLocaleString()}</span> from <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px" }}>{next.label}</span></>
-            ) : (
-              <>Max level reached — <span style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 18, letterSpacing: "0.5px" }}>$100K+ economy</span></>
-            )}
-          </p>
-        </div>
-        <Target className="h-4 w-4" style={{ color: "hsl(var(--muted-foreground))" }} />
-      </div>
-      <div className="relative h-2.5 rounded-full overflow-hidden" style={{ background: "hsl(var(--muted))" }}>
-        <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-1000" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #F5E642, #FF3CAC)", boxShadow: "0 0 12px rgba(255,60,172,0.5)" }} />
-      </div>
-    </div>
+    <svg width="56" height="22" viewBox="0 0 56 22" fill="none" aria-hidden="true">
+      <path
+        d="M2 18 L12 14 L22 16 L32 9 L42 11 L54 3"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
@@ -273,10 +237,8 @@ function InlineStoreCreation() {
     onSuccess: (store: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       fireConfetti();
-      toast({ title: "Your store is live!", description: `"${name}" is ready to conquer the world.` });
-      if (store?.id) {
-        setActiveStoreId(store.id);
-      }
+      toast({ title: "Your store is live!", description: `"${name}" is ready to grow its economy.` });
+      if (store?.id) setActiveStoreId(store.id);
       setName("");
       setSlug("");
       setTemplate("neon");
@@ -298,123 +260,107 @@ function InlineStoreCreation() {
   };
 
   return (
-    <div className="p-6 dv-fade-in">
-      <div className="max-w-2xl mx-auto space-y-8">
-        <div className="text-center space-y-3">
-          <div className="relative inline-block mb-2">
-            <div className="flex items-center justify-center h-20 w-20 rounded-2xl bg-primary/10 mx-auto">
-              <Rocket className="h-9 w-9 text-primary dv-float" />
-            </div>
-            <div className="absolute -top-1 -right-1 flex items-center justify-center h-6 w-6 rounded-full bg-primary">
-              <Sparkles className="h-3 w-3 text-primary-foreground" />
-            </div>
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight d-page-title" data-testid="text-no-stores">
+    <div className="p-6 max-w-4xl mx-auto space-y-6 dv-fade-in">
+      <CrewHeroBanner
+        eyebrow="WELCOME TO SELLISY"
+        headline="Tell us what to look after."
+        subtext="Launch your first store and your crew gets to work — turning static products into alive Sublevels and first-time buyers into lifelong customers."
+        defaultBubble={{
+          speaker: "The Governor",
+          text: "Name your store and we'll assemble your crew in a minute.",
+        }}
+      />
+
+      <Card className="rounded-2xl">
+        <CardContent className="pt-6">
+          <h2 className="s-font-display text-xl font-extrabold mb-4" data-testid="text-no-stores">
             Create your first store
           </h2>
-          <p className="text-muted-foreground max-w-md mx-auto">
-            Describe what you sell and AI builds your store — named, themed, stocked, and written. Or set it up yourself.
-          </p>
-        </div>
-
-        <Card>
-          <CardContent className="pt-6">
-            <Tabs defaultValue="ai">
-              <TabsList className="grid w-full grid-cols-2 mb-5">
-                <TabsTrigger value="ai" data-testid="tab-launch-ai">
-                  <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Launch with AI
-                </TabsTrigger>
-                <TabsTrigger value="manual" data-testid="tab-launch-manual">Start from scratch</TabsTrigger>
-              </TabsList>
-              <TabsContent value="ai">
-                <AiLaunchWizard />
-              </TabsContent>
-              <TabsContent value="manual">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                mutation.mutate();
-              }}
-              className="space-y-5"
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="onboard-store-name">Store Name</Label>
-                  <Input
-                    id="onboard-store-name"
-                    data-testid="input-store-name"
-                    value={name}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    placeholder="My Digital Store"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="onboard-store-slug">URL Slug</Label>
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm text-muted-foreground whitespace-nowrap">/s/</span>
+          <Tabs defaultValue="ai">
+            <TabsList className="grid w-full grid-cols-2 mb-5">
+              <TabsTrigger value="ai" data-testid="tab-launch-ai">
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Launch with AI
+              </TabsTrigger>
+              <TabsTrigger value="manual" data-testid="tab-launch-manual">Start from scratch</TabsTrigger>
+            </TabsList>
+            <TabsContent value="ai">
+              <AiLaunchWizard />
+            </TabsContent>
+            <TabsContent value="manual">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  mutation.mutate();
+                }}
+                className="space-y-5"
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="onboard-store-name">Store Name</Label>
                     <Input
-                      id="onboard-store-slug"
-                      data-testid="input-store-slug"
-                      value={slug}
-                      onChange={(e) => {
-                        setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
-                        setSlugError(null);
-                      }}
-                      placeholder="my-store"
-                      aria-invalid={!!slugError}
-                      aria-describedby={slugError ? "onboard-store-slug-error" : undefined}
+                      id="onboard-store-name"
+                      data-testid="input-store-name"
+                      value={name}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      placeholder="My Digital Store"
                       required
                     />
                   </div>
-                  <FieldError id="onboard-store-slug-error" error={slugError} />
+                  <div className="space-y-2">
+                    <Label htmlFor="onboard-store-slug">URL Slug</Label>
+                    <div className="flex items-center gap-1">
+                      <span className="text-sm text-muted-foreground whitespace-nowrap">/s/</span>
+                      <Input
+                        id="onboard-store-slug"
+                        data-testid="input-store-slug"
+                        value={slug}
+                        onChange={(e) => {
+                          setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+                          setSlugError(null);
+                        }}
+                        placeholder="my-store"
+                        aria-invalid={!!slugError}
+                        aria-describedby={slugError ? "onboard-store-slug-error" : undefined}
+                        required
+                      />
+                    </div>
+                    <FieldError id="onboard-store-slug-error" error={slugError} />
+                  </div>
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Choose a Template</Label>
-                <TemplateSelector value={template} onChange={setTemplate} />
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full"
-                size="lg"
-                disabled={mutation.isPending || !name || !slug}
-                data-testid="button-submit-store"
-              >
-                {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                <Rocket className="mr-2 h-4 w-4" />
-                Launch Store
-              </Button>
-            </form>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+                <div className="space-y-2">
+                  <Label>Choose a Template</Label>
+                  <TemplateSelector value={template} onChange={setTemplate} />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full rounded-xl"
+                  size="lg"
+                  disabled={mutation.isPending || !name || !slug}
+                  data-testid="button-submit-store"
+                >
+                  {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <Rocket className="mr-2 h-4 w-4" />
+                  Launch Store
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
     </div>
   );
 }
 
-interface ChecklistItem {
-  id: string;
-  label: string;
-  description: string;
-  done: boolean;
-  icon: typeof Store;
-  href: string;
-  actionLabel: string;
-}
-
-function GettingStartedChecklist({ activeStore, storeProducts }: {
+function LaunchChecklist({
+  activeStore,
+  storeProducts,
+}: {
   activeStore: any;
   storeProducts: any[] | undefined;
 }) {
   const [dismissed, setDismissed] = useState(() => {
     try {
-      const val = localStorage.getItem(CHECKLIST_DISMISSED_KEY);
-      return val === "true";
+      return localStorage.getItem(CHECKLIST_DISMISSED_KEY) === "true";
     } catch {
       return false;
     }
@@ -422,487 +368,526 @@ function GettingStartedChecklist({ activeStore, storeProducts }: {
 
   const hasProducts = (storeProducts?.length ?? 0) > 0;
   const hasPublished = storeProducts?.some((sp: any) => sp.isPublished) ?? false;
-  const hasCustomization = !!(activeStore?.logoUrl || activeStore?.accentColor || (activeStore?.templateKey && activeStore.templateKey !== "neon"));
+  const hasCustomization = !!(
+    activeStore?.logoUrl ||
+    activeStore?.accentColor ||
+    (activeStore?.templateKey && activeStore.templateKey !== "neon")
+  );
   const hasPayments = !!(activeStore?.stripePublishableKey || activeStore?.paypalClientId);
 
-  const items: ChecklistItem[] = [
-    {
-      id: "store",
-      label: "Create a store",
-      description: "You're here — nice work!",
-      done: true,
-      icon: Store,
-      href: "/dashboard",
-      actionLabel: "Done",
-    },
-    {
-      id: "products",
-      label: "Add products",
-      description: "Import from the library or create your own",
-      done: hasProducts,
-      icon: Package,
-      href: "/dashboard/library",
-      actionLabel: "Browse Library",
-    },
-    {
-      id: "publish",
-      label: "Publish a product",
-      description: "Make at least one product visible on your storefront",
-      done: hasPublished,
-      icon: Zap,
-      href: "/dashboard/products",
-      actionLabel: "Manage Products",
-    },
-    {
-      id: "customize",
-      label: "Customize your store",
-      description: "Add a logo, pick an accent color, or change your template",
-      done: hasCustomization,
-      icon: Palette,
-      href: "/dashboard/settings",
-      actionLabel: "Store Settings",
-    },
-    {
-      id: "payments",
-      label: "Connect payments",
-      description: "Set up Stripe or PayPal so you can start accepting money",
-      done: hasPayments,
-      icon: CreditCard,
-      href: "/dashboard/settings",
-      actionLabel: "Payment Settings",
-    },
-    {
-      id: "share",
-      label: "Share your store link",
-      description: "Visit your live storefront and share it with the world",
-      done: hasPublished,
-      icon: Share2,
-      href: activeStore?.customDomain && activeStore?.domainStatus === "active" ? `https://${activeStore.customDomain}` : `/s/${activeStore?.slug}`,
-      actionLabel: "View Storefront",
-    },
+  const items = [
+    { id: "products", label: "Add your first product or Sublevel", done: hasProducts, href: "/dashboard/sublevels", icon: Layers3 },
+    { id: "publish", label: "Publish to your storefront", done: hasPublished, href: "/dashboard/products", icon: Package },
+    { id: "payments", label: "Connect Stripe or PayPal (keep 100%)", done: hasPayments, href: "/dashboard/settings", icon: CreditCard },
+    { id: "theme", label: "Customize your storefront look", done: hasCustomization, href: "/dashboard/settings", icon: Palette },
   ];
 
-  const completedCount = items.filter((i) => i.done).length;
-  const allDone = completedCount === items.length;
-  const progress = Math.round((completedCount / items.length) * 100);
-
-  if (dismissed) return null;
+  const completed = items.filter((i) => i.done).length;
+  if (dismissed || completed === items.length) return null;
 
   return (
-    <Card data-testid="getting-started-checklist">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary/10">
-              <Target className="h-4.5 w-4.5 text-primary" />
-            </div>
-            <div>
-              <CardTitle className="text-base">Getting Started</CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {allDone ? "All done — you're ready to sell!" : `${completedCount} of ${items.length} complete`}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Badge variant="secondary" className="tabular-nums">{progress}%</Badge>
-            {/* Always dismissible — a seller who skips payments or
-                customization shouldn't carry permanent dashboard clutter. */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDismissed(true);
-                try { localStorage.setItem(CHECKLIST_DISMISSED_KEY, "true"); } catch {}
-              }}
-              data-testid="button-dismiss-checklist"
-            >
-              {allDone ? "Dismiss" : "Hide"}
-            </Button>
-          </div>
+    <div className="rounded-2xl border border-card-border bg-card p-5 space-y-3" data-testid="card-getting-started">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="d-eyebrow">FIRST STEPS · {completed}/{items.length}</p>
+          <h3 className="s-font-display text-lg font-extrabold">Get your economy open for business</h3>
         </div>
-        <div className="mt-3 h-1.5 rounded-full bg-muted overflow-hidden">
-          <div
-            className="h-full rounded-full bg-primary transition-all duration-700 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="pt-0">
-        <div className="space-y-1">
-          {items.map((item) => (
-            <Link key={item.id} href={item.href}>
-              <div
-                className={`flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors cursor-pointer group ${
-                  item.done
-                    ? "text-muted-foreground"
-                    : "hover:bg-muted/50"
-                }`}
-                data-testid={`checklist-item-${item.id}`}
-              >
-                {item.done ? (
-                  <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
-                ) : (
-                  <Circle className="h-5 w-5 text-muted-foreground/40 shrink-0" />
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${item.done ? "line-through" : ""}`}>
-                    {item.label}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{item.description}</p>
-                </div>
-                {!item.done && (
-                  <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0" tabIndex={-1} data-testid={`button-checklist-${item.id}`}>
-                    {item.actionLabel}
-                    <ArrowRight className="ml-1 h-3 w-3" />
-                  </Button>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-interface ActionPrompt {
-  id: string;
-  title: string;
-  description: string;
-  icon: typeof Rocket;
-  href: string;
-  gradient: string;
-  iconColor: string;
-}
-
-const actionPrompts: ActionPrompt[] = [
-  { id: "instagram", title: "Post on Instagram today?", description: "Show off your product with a story or reel. Your followers are waiting!", icon: Instagram, href: "/dashboard/marketing/instagram-strategy", gradient: "from-pink-500/10 to-purple-500/10", iconColor: "text-pink-500" },
-  { id: "share", title: "Share your store link!", description: "Drop your link in your bio, DMs, or group chats. Get eyes on it!", icon: Globe, href: "", gradient: "from-blue-500/10 to-cyan-500/10", iconColor: "text-blue-500" },
-  { id: "blog", title: "Write a blog post", description: "Teach something useful, then link to your product. Content sells!", icon: PenLine, href: "/dashboard/knowledge-base", gradient: "from-emerald-500/10 to-teal-500/10", iconColor: "text-emerald-500" },
-  { id: "pinterest", title: "Create a Pinterest pin", description: "Design a pin for your product. Pinterest drives passive traffic for months!", icon: Heart, href: "/dashboard/marketing/pinterest-strategy", gradient: "from-red-500/10 to-orange-500/10", iconColor: "text-red-500" },
-  { id: "tiktok", title: "Film a quick TikTok", description: "30 seconds is all it takes. Show your product in action and watch it blow up!", icon: Video, href: "/dashboard/marketing/tiktok-strategy", gradient: "from-cyan-500/10 to-sky-500/10", iconColor: "text-cyan-500" },
-  { id: "email", title: "Send an email to your list", description: "Your subscribers already trust you. Tell them about your latest product!", icon: Mail, href: "/dashboard/marketing/email-list-building", gradient: "from-violet-500/10 to-indigo-500/10", iconColor: "text-violet-500" },
-  { id: "twitter", title: "Tweet about your product", description: "Share a tip, a win, or a sneak peek. Twitter loves authenticity!", icon: Megaphone, href: "/dashboard/marketing/twitter-x-strategy", gradient: "from-sky-500/10 to-blue-500/10", iconColor: "text-sky-500" },
-  { id: "linkedin", title: "Post on LinkedIn", description: "Share your journey or a case study. B2B buyers hang out there!", icon: Globe, href: "/dashboard/marketing/linkedin-strategy", gradient: "from-blue-600/10 to-indigo-500/10", iconColor: "text-blue-600" },
-  { id: "youtube", title: "Record a YouTube video", description: "Tutorials and walkthroughs rank forever. One video = years of traffic!", icon: Video, href: "/dashboard/marketing/youtube-strategy", gradient: "from-red-500/10 to-rose-500/10", iconColor: "text-red-500" },
-  { id: "reddit", title: "Join a Reddit conversation", description: "Find your niche subreddit, help people out, and drop your link naturally!", icon: Megaphone, href: "/dashboard/marketing/reddit-strategy", gradient: "from-orange-500/10 to-amber-500/10", iconColor: "text-orange-500" },
-  { id: "leadmagnet", title: "Create a free giveaway", description: "Offer a freebie to capture emails. Your list is your goldmine!", icon: Gift, href: "/dashboard/marketing/lead-magnet-strategy", gradient: "from-fuchsia-500/10 to-pink-500/10", iconColor: "text-fuchsia-500" },
-  { id: "social-proof", title: "Share a customer win", description: "Got a testimonial or screenshot? Post it! Social proof sells like crazy.", icon: Star, href: "/dashboard/marketing/social-proof", gradient: "from-yellow-500/10 to-orange-500/10", iconColor: "text-yellow-500" },
-  { id: "cross-promote", title: "Repurpose your content", description: "Turn one blog post into 5 social posts. Work smarter, not harder!", icon: Lightbulb, href: "/dashboard/marketing/cross-platform-strategy", gradient: "from-rose-500/10 to-red-500/10", iconColor: "text-rose-500" },
-  { id: "collab", title: "Reach out for a collab", description: "DM a creator in your niche. Partnerships = instant new audience!", icon: Heart, href: "/dashboard/marketing/partnership-marketing", gradient: "from-purple-500/10 to-fuchsia-500/10", iconColor: "text-purple-500" },
-  { id: "reel", title: "Make a quick Reel today", description: "Behind-the-scenes, a product demo, or a tip. Reels get insane reach!", icon: Video, href: "/dashboard/marketing/instagram-strategy", gradient: "from-pink-500/10 to-rose-500/10", iconColor: "text-pink-500" },
-];
-
-function WhatsNextSection({ store }: { store?: any }) {
-  const { toast } = useToast();
-  const prompts = useMemo(() => {
-    const shuffled = [...actionPrompts].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, 3);
-  }, []);
-
-  const handleCopyLink = async () => {
-    if (!store) return;
-    const url = getStorePublicUrl(store);
-    try {
-      await navigator.clipboard.writeText(url);
-      toast({ title: "Link copied!", description: "Share it with the world." });
-    } catch {
-      toast({ title: "Couldn't copy", description: url, variant: "destructive" });
-    }
-  };
-
-  return (
-    <div data-testid="whats-next-section">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <Rocket className="h-[18px] w-[18px] text-primary" />
-          <h2 className="text-base font-semibold">What's Next?</h2>
-        </div>
-        <Link href="/dashboard/marketing">
-          <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" data-testid="link-all-strategies">
-            See all strategies <ArrowRight className="ml-1 h-3 w-3" />
-          </Button>
-        </Link>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setDismissed(true);
+            try { localStorage.setItem(CHECKLIST_DISMISSED_KEY, "true"); } catch {}
+          }}
+        >
+          Dismiss
+        </Button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {prompts.map((prompt, i) => {
-          const Icon = prompt.icon;
-          const isShareCard = prompt.id === "share";
-          return (
-            <Card
-              key={prompt.id}
-              className={`group overflow-hidden border transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 dv-fade-in`}
-              style={{ animationDelay: `${i * 100}ms` }}
-            >
-              <div className={`bg-gradient-to-br ${prompt.gradient} p-4`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className={`flex items-center justify-center h-10 w-10 rounded-xl bg-background/80 backdrop-blur-sm ${prompt.iconColor} shrink-0`}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                </div>
-                <h3 className="text-sm font-semibold mt-3">{prompt.title}</h3>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{prompt.description}</p>
-                <div className="mt-3">
-                  {isShareCard ? (
-                    <Button variant="secondary" size="sm" className="h-7 text-xs" onClick={handleCopyLink} data-testid={`button-action-${prompt.id}`}>
-                      <Copy className="h-3 w-3 mr-1" />
-                      Copy Link
-                    </Button>
-                  ) : (
-                    <Link href={prompt.href}>
-                      <Button variant="secondary" size="sm" className="h-7 text-xs" data-testid={`button-action-${prompt.id}`}>
-                        Let's Go <ArrowRight className="ml-1 h-3 w-3" />
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </Card>
-          );
-        })}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {items.map((item) => (
+          <Link key={item.id} href={item.href}>
+            <div className="flex items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 hover:bg-accent/60 transition-colors cursor-pointer">
+              {item.done ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : (
+                <Circle className="h-4 w-4 text-muted-foreground shrink-0" />
+              )}
+              <span className={`text-xs font-medium flex-1 ${item.done ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                {item.label}
+              </span>
+              {!item.done && <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
+            </div>
+          </Link>
+        ))}
       </div>
     </div>
   );
 }
 
 export default function OverviewPage() {
-  const { activeStore, activeStoreId, storesLoading } = useActiveStore();
   const { user } = useAuth();
+  const { stores, activeStore, activeStoreId, storesLoading } = useActiveStore();
+  const { toast } = useToast();
   const reducedMotion = useReducedMotion();
 
-  const analyticsUrl = activeStoreId ? `/api/analytics?storeId=${activeStoreId}` : "/api/analytics";
-  const { data: analytics, isLoading } = useQuery<Analytics>({
-    queryKey: ["/api/analytics", activeStoreId || "all"],
-    queryFn: () => fetch(analyticsUrl, { credentials: "include" }).then(r => { if (!r.ok) throw new Error("Failed"); return r.json(); }),
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<Analytics>({
+    queryKey: ["/api/analytics", activeStoreId],
+    queryFn: async () => {
+      const res = await fetch(`/api/analytics?storeId=${activeStoreId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch analytics");
+      return res.json();
+    },
     enabled: !!activeStoreId,
+  });
+
+  const { data: economy } = useQuery<Economy>({
+    queryKey: ["/api/stores", activeStoreId, "economy"],
+    queryFn: async () => (await apiRequest("GET", `/api/stores/${activeStoreId}/economy`)).json(),
+    enabled: !!activeStoreId,
+  });
+
+  const { data: agentsData } = useQuery<{ model: string; agents: AgentRow[] }>({
+    queryKey: ["/api/stores", activeStoreId, "agents"],
+    queryFn: async () => (await apiRequest("GET", `/api/stores/${activeStoreId}/agents`)).json(),
+    enabled: !!activeStoreId,
+  });
+
+  const { data: actionsData } = useQuery<AgentAction[]>({
+    queryKey: ["/api/stores", activeStoreId, "agent-actions"],
+    queryFn: async () => (await apiRequest("GET", `/api/stores/${activeStoreId}/agent-actions`)).json(),
+    enabled: !!activeStoreId,
+    refetchInterval: 20_000,
   });
 
   const { data: storeProducts } = useQuery<any[]>({
     queryKey: ["/api/store-products", activeStoreId],
     enabled: !!activeStoreId,
   });
-  const hasPublishedProducts = storeProducts?.some((sp: any) => sp.isPublished) ?? false;
-  const hasAnyProducts = (storeProducts?.length ?? 0) > 0;
 
-  const revenueEntries = analytics ? Object.entries(analytics.revenueByDate).sort(([a], [b]) => a.localeCompare(b)).slice(-14) : [];
-  const maxRevenue = revenueEntries.length > 0 ? Math.max(...revenueEntries.map(([, v]) => v)) : 0;
+  const decideAction = useMutation({
+    mutationFn: async ({ id, decision }: { id: string; decision: "approve" | "reject" }) =>
+      (await apiRequest("POST", `/api/stores/${activeStoreId}/agent-actions/${id}/${decision}`)).json(),
+    onSuccess: (out: { status: string; result?: string }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "agent-actions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "agent-runs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "economy"] });
+      toast(
+        out.status === "executed"
+          ? { title: "Approved and sent", description: "Your crew executed the move." }
+          : out.status === "rejected"
+            ? { title: "Skipped. Nothing was sent." }
+            : { title: "The move couldn't finish", description: out.result, variant: "destructive" },
+      );
+    },
+    onError: (e: Error) => toast({ title: "Couldn't process move", description: e.message, variant: "destructive" }),
+  });
 
-  const greeting = useMemo(() => getGreeting(), []);
-  const motivation = useMemo(() => motivations[Math.floor(Math.random() * motivations.length)], []);
-  const firstName = user?.firstName?.trim() || "there";
+  const runGrowthNow = useMutation({
+    mutationFn: async () => (await apiRequest("POST", `/api/stores/${activeStoreId}/agents/growth/run`)).json(),
+    onSuccess: (out: { planned: number }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "agent-actions"] });
+      toast(
+        out.planned > 0
+          ? { title: `Working on ${out.planned} customer${out.planned === 1 ? "" : "s"}`, description: "Draft moves will appear right here shortly." }
+          : { title: "No customers are due a note right now", description: "Growth checks buyers 14 days post-purchase and buyers quiet for 60 days." },
+      );
+    },
+    onError: (e: Error) => toast({ title: "Couldn't run Growth", description: e.message, variant: "destructive" }),
+  });
 
-  const revenueDollars = ((analytics?.totalRevenue || 0) / 100);
-  const revenueWhole = Math.floor(revenueDollars);
-  const revenueCents = Math.round((revenueDollars - revenueWhole) * 100);
-  // Compute from integer cents so the whole/cents split can never render a
-  // "$5.100" glitch (rounding the fractional part up to 100).
-  const avgOrderCents = analytics && analytics.totalOrders > 0 ? Math.round(analytics.totalRevenue / analytics.totalOrders) : 0;
-  const avgWhole = Math.floor(avgOrderCents / 100);
-  const avgCents = avgOrderCents % 100;
+  if (storesLoading) {
+    return (
+      <div className="p-6 max-w-6xl mx-auto space-y-5">
+        <Skeleton className="h-56 w-full rounded-2xl" />
+        <div className="grid gap-5 lg:grid-cols-12">
+          <Skeleton className="h-64 lg:col-span-6 rounded-2xl" />
+          <Skeleton className="h-64 lg:col-span-6 rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
 
-  if (!storesLoading && !activeStoreId) {
+  if (stores.length === 0) {
     return <InlineStoreCreation />;
   }
 
+  const firstName = user?.firstName || "creator";
+  const pendingActions = (actionsData ?? []).filter((a) => a.status === "pending");
+  const totalRevenueCents = economy?.revenueCents ?? analytics?.totalRevenue ?? 0;
+  const animatedRevenueDollars = useCountUp(Math.round(totalRevenueCents / 100), 900, !analyticsLoading);
+  const customerCount = economy?.customers ?? 0;
+  const ltvCents = economy?.valuePerCustomerCents ?? 0;
+  const repeatPct = Math.round((economy?.repeatRate ?? 0) * 100);
+  const revenueEntries = Object.entries(analytics?.revenueByDate ?? {}).slice(-14);
+  const maxDailyRev = Math.max(...revenueEntries.map(([, v]) => v), 1);
+
+  const liveAgents = agentsData?.agents ?? [];
+  const enabledCount = liveAgents.filter((a) => a.enabled).length;
+  const growthEnabled = !!liveAgents.find((a) => a.kind === "growth")?.enabled;
+
+  // Featured bottom strip cards (real live crew + Sublevels)
+  const crewStrip: {
+    crewId: CrewId;
+    title: string;
+    subtitle: string;
+    meta: string;
+    href: string;
+    sparkColor: string;
+  }[] = [
+    {
+      crewId: "support",
+      title: "Support Concierge",
+      subtitle: liveAgents.find((a) => a.kind === "support")?.enabled
+        ? "On duty 24/7 in your portal"
+        : "Ready to turn on",
+      meta: (() => {
+        const a = liveAgents.find((x) => x.kind === "support");
+        return a ? `${a.monthRuns} runs · ${fmtMicros(a.monthSpendMicros)}` : "Included";
+      })(),
+      href: "/dashboard/agents",
+      sparkColor: "#00A67E",
+    },
+    {
+      crewId: "growth",
+      title: "Customer Growth",
+      subtitle: growthEnabled ? "Bringing quiet buyers back" : "Ready to turn on",
+      meta: (() => {
+        const a = liveAgents.find((x) => x.kind === "growth");
+        return a ? `${a.monthRuns} runs · ${fmtMicros(a.monthSpendMicros)}` : "Max 1 note/mo";
+      })(),
+      href: "/dashboard/agents",
+      sparkColor: "#FF3CAC",
+    },
+    {
+      crewId: "sublevels",
+      title: "Sublevels Architect",
+      subtitle: "Alive interactive products",
+      meta: `${analytics?.totalProducts ?? 0} product${(analytics?.totalProducts ?? 0) === 1 ? "" : "s"} on shelf`,
+      href: "/dashboard/sublevels",
+      sparkColor: "#0099CC",
+    },
+  ];
+
   return (
-    <div className="p-6 space-y-6 dv-fade-in">
-      {activeStoreId && (
-        <MilestoneCelebration
-          storeId={activeStoreId}
-          totalOrders={analytics?.totalOrders ?? 0}
-          totalRevenueCents={analytics?.totalRevenue ?? 0}
-          ready={!isLoading && !!analytics}
-        />
-      )}
-      <div className="relative overflow-hidden rounded-lg border bg-card p-6" data-testid="welcome-banner">
-        <div className="absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" style={{ background: "hsl(var(--primary) / 0.08)" }} />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "radial-gradient(hsl(var(--primary)) 1px, transparent 1.4px)", backgroundSize: "6px 6px" }} />
-        <div className="relative z-10 flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <greeting.icon className="h-3.5 w-3.5 text-primary" />
-              <span className="d-eyebrow">Command Center</span>
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5 dv-fade-in">
+      <MilestoneCelebration
+        storeId={activeStoreId ?? ""}
+        totalOrders={analytics?.totalOrders ?? 0}
+        totalRevenueCents={totalRevenueCents}
+        ready={!analyticsLoading}
+      />
+
+      {/* 1. Hero Banner — The Governor & Poke-able Economy Crew */}
+      <CrewHeroBanner
+        eyebrow={`${getTimeGreeting().toUpperCase()}, ${firstName.toUpperCase()}`}
+        headline={
+          totalRevenueCents > 0
+            ? "Your economy is moving."
+            : "Ready to grow your economy."
+        }
+        subtext={
+          pendingActions.length > 0
+            ? `${pendingActions.length} move${pendingActions.length === 1 ? "" : "s"} need your nod. ${enabledCount > 0 ? `${enabledCount} agent${enabledCount === 1 ? "" : "s"} watching ${activeStore?.name ?? "your store"}.` : "Your crew is standing by."}`
+            : enabledCount > 0
+              ? `${enabledCount} agent${enabledCount === 1 ? "" : "s"} active on ${activeStore?.name ?? "your store"}. Nothing involving money moves without your approval.`
+              : `Stock your shelf, ship an alive Sublevel, and switch on your crew — you keep 100% of every sale.`
+        }
+        defaultBubble={{
+          speaker: "The Governor",
+          text:
+            pendingActions.length > 0
+              ? `${pendingActions.length} move${pendingActions.length === 1 ? "" : "s"} waiting for your stamp below.`
+              : totalRevenueCents > 0
+                ? `${customerCount} customer${customerCount === 1 ? "" : "s"} in your economy so far.`
+                : "Add your first product and let's start compounding.",
+        }}
+        actions={
+          <>
+            <Link href="/dashboard/products">
+              <Button
+                className="rounded-full bg-[#141416] text-[#F7F5EE] hover:bg-[#141416]/90 dark:bg-[#F7F5EE] dark:text-[#141416] gap-1.5 font-semibold"
+                data-testid="button-hero-add-product"
+              >
+                <Plus className="h-4 w-4" />
+                Add product
+              </Button>
+            </Link>
+            <Link href="/dashboard/agents">
+              <Button
+                className="rounded-full bg-[#F5E642] text-[#141416] hover:bg-[#F5E642]/90 border border-[#141416]/15 gap-1.5 font-semibold"
+                data-testid="button-hero-review-moves"
+              >
+                {pendingActions.length > 0
+                  ? `Review ${pendingActions.length} move${pendingActions.length === 1 ? "" : "s"}`
+                  : "Manage your crew"}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            {activeStore && (
+              <a
+                href={getStorePublicUrl(activeStore)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground px-2 py-1"
+              >
+                View store <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </>
+        }
+      />
+
+      {/* 2. Middle Row — Obsidian Economy Power Card + Your Crew's Moves */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Left: Obsidian YOUR ECONOMY Power Block */}
+        <section
+          className="s-obsidian-card lg:col-span-6 rounded-2xl p-6 flex flex-col justify-between gap-4 shadow-lg"
+          data-testid="card-economy-hero"
+        >
+          {/* Signature slow ambient orbs */}
+          <div
+            aria-hidden="true"
+            className="s-ambient-orb"
+            style={{
+              width: 240,
+              height: 240,
+              top: -80,
+              left: -60,
+              background: "radial-gradient(circle, rgba(245,230,66,0.22) 0%, transparent 70%)",
+              animation: "s-ambient-drift-1 30s ease-in-out infinite",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="s-ambient-orb"
+            style={{
+              width: 220,
+              height: 220,
+              bottom: -70,
+              right: -50,
+              background: "radial-gradient(circle, rgba(255,60,172,0.20) 0%, transparent 70%)",
+              animation: "s-ambient-drift-2 36s ease-in-out infinite",
+            }}
+          />
+
+          <div className="relative z-10 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#F5E642]">
+                YOUR ECONOMY
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-[#00F5D4]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#00F5D4] animate-pulse" />
+                0% FEE · 100% YOURS
+              </span>
             </div>
-            <h1
-              data-testid="text-overview-title"
-              style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: "clamp(34px, 5vw, 52px)", lineHeight: 0.95, letterSpacing: "1px", color: "hsl(var(--foreground))" }}
+
+            <div
+              className="s-font-display text-5xl sm:text-6xl font-extrabold leading-none text-[#F7F5EE] tabular-nums pt-1"
+              data-testid="stat-total-revenue"
             >
-              {greeting.text}, {firstName}
-            </h1>
-            <p className="text-muted-foreground text-sm mt-1">
-              {greeting.subtext} — <span style={{ color: "hsl(var(--primary) / 0.9)" }}>{activeStore?.name}</span>
-            </p>
-            <p className="text-xs text-muted-foreground/60 italic mt-2 max-w-md">
-              "{motivation}"
+              ${animatedRevenueDollars.toLocaleString()}
+            </div>
+
+            <p className="font-mono text-xs text-[#D4D0C5] pt-1">
+              {customerCount.toLocaleString()} customer{customerCount === 1 ? "" : "s"} ×{" "}
+              {fmtUsd(ltvCents)} lifetime value · {repeatPct}% came back
             </p>
           </div>
-          <a href={getStorePublicUrl(activeStore)} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10 hover:text-primary" data-testid="button-view-storefront">
-              <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-              View store
-            </Button>
-          </a>
-        </div>
-      </div>
 
-      <GettingStartedChecklist activeStore={activeStore} storeProducts={storeProducts} />
-
-      <WhatsNextSection store={activeStore} />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {isLoading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-8 w-8 rounded-md" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-20" />
-              </CardContent>
-            </Card>
-          ))
-        ) : (
-          <>
-            <AnimatedStatCard
-              title="Total Revenue"
-              value={revenueWhole}
-              prefix="$"
-              suffix={`.${String(revenueCents).padStart(2, "0")}`}
-              icon={DollarSign}
-              delay={0}
-              testId="text-total-revenue"
-            />
-            <AnimatedStatCard
-              title="Total Orders"
-              value={analytics?.totalOrders ?? 0}
-              icon={ShoppingBag}
-              delay={100}
-              accent="255,60,172"
-              testId="text-order-count"
-            />
-            <AnimatedStatCard
-              title="Active Products"
-              value={analytics?.totalProducts ?? 0}
-              icon={Package}
-              delay={200}
-              accent="0,245,212"
-              testId="text-product-count"
-            />
-            <AnimatedStatCard
-              title="Avg. Order"
-              value={avgWhole}
-              prefix="$"
-              suffix={`.${String(avgCents).padStart(2, "0")}`}
-              icon={Users}
-              delay={300}
-              accent="255,107,53"
-              testId="text-avg-order"
-            />
-          </>
-        )}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0">
-            <div>
-              <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.16em", color: "hsl(var(--muted-foreground))" }}>
-                Revenue Pulse
+          <div className="relative z-10 pt-1">
+            <RevenuePulse entries={revenueEntries} max={maxDailyRev} animate={!reducedMotion} />
+            <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[#B8B4A8]">
+              <span>14-DAY REVENUE PULSE</span>
+              <span className="text-[#F5E642]">
+                {analytics?.totalOrders ?? 0} order{(analytics?.totalOrders ?? 0) === 1 ? "" : "s"}
               </span>
-              <CardTitle className="text-base font-semibold mt-0.5">Last 14 days</CardTitle>
             </div>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-40 w-full" />
-            ) : revenueEntries.length > 0 && maxRevenue > 0 ? (
-              <div>
-                <RevenuePulse entries={revenueEntries} max={maxRevenue} animate={!reducedMotion} />
-                <div className="flex justify-between mt-2 px-1">
-                  <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    {revenueEntries[0][0].slice(5)}
-                  </span>
-                  <span className="text-[9px] text-muted-foreground/70" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    {revenueEntries[revenueEntries.length - 1][0].slice(5)}
+          </div>
+        </section>
+
+        {/* Right: Your Crew's Moves (Live Approval Queue) */}
+        <section
+          className="s-wash-yellow lg:col-span-6 rounded-2xl border border-card-border bg-card p-6 flex flex-col justify-between gap-4"
+          data-testid="card-crew-moves"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="d-eyebrow">NEEDS YOUR NOD</p>
+              <h2 className="s-font-display text-2xl font-extrabold">Your crew&apos;s moves</h2>
+            </div>
+            {pendingActions.length > 0 ? (
+              <Badge className="rounded-full bg-[#141416] text-[#F5E642] border-0 font-mono text-[11px]">
+                {pendingActions.length} waiting
+              </Badge>
+            ) : (
+              growthEnabled && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full text-xs"
+                  disabled={runGrowthNow.isPending}
+                  onClick={() => runGrowthNow.mutate()}
+                  data-testid="button-overview-run-growth"
+                >
+                  <Play className="mr-1.5 h-3 w-3" /> Find buyers to write
+                </Button>
+              )
+            )}
+          </div>
+
+          {pendingActions.length > 0 ? (
+            <div className="space-y-2.5 flex-1">
+              {pendingActions.slice(0, 3).map((act) => {
+                const crew = crewForAgentKind(act.tool);
+                return (
+                  <div
+                    key={act.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-card/95 p-3.5"
+                    data-testid={`overview-action-${act.id}`}
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <CrewAvatar id={crew.id} size={38} ringWidth={1.5} />
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                          {crew.label} · {act.tool.replace(/_/g, " ")}
+                        </p>
+                        <p className="text-xs sm:text-sm font-medium text-foreground line-clamp-2 mt-0.5">
+                          {act.preview}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full h-8 px-2.5"
+                        disabled={decideAction.isPending}
+                        onClick={() => decideAction.mutate({ id: act.id, decision: "reject" })}
+                        aria-label="Reject move"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="rounded-full h-8 px-3.5 bg-[#141416] text-[#F7F5EE] hover:bg-[#141416]/90 dark:bg-[#F5E642] dark:text-[#141416] font-semibold text-xs"
+                        disabled={decideAction.isPending}
+                        onClick={() => decideAction.mutate({ id: act.id, decision: "approve" })}
+                      >
+                        <Check className="mr-1 h-3.5 w-3.5" />
+                        Approve
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex-1 flex flex-col justify-center rounded-xl border border-dashed border-border bg-card/70 p-5 text-center space-y-2.5">
+              <div className="flex justify-center -space-x-2">
+                <CrewAvatar id="offers" size={38} ringWidth={1.5} />
+                <CrewAvatar id="growth" size={38} ringWidth={1.5} />
+                <CrewAvatar id="reputation" size={38} ringWidth={1.5} />
+              </div>
+              <p className="s-font-display text-base font-bold text-foreground">
+                All clear — nothing waiting on you
+              </p>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
+                When your crew drafts a customer follow-up, review reply, or offer, it lands right here for one-click approval before anything sends.
+              </p>
+              <div className="pt-1">
+                <Link href="/dashboard/agents">
+                  <Button size="sm" variant="outline" className="rounded-full text-xs font-semibold">
+                    Configure your 8-person crew <ArrowRight className="ml-1.5 h-3 w-3" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Economy ROI Summary Strip */}
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/70 text-center sm:text-left">
+            <div>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Earned via Crew</p>
+              <p className="s-font-display text-lg font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                {fmtUsd(economy?.agent.earnedCents ?? 0)}
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">Repeat Buyers</p>
+              <p className="s-font-display text-lg font-extrabold tabular-nums">
+                {economy?.repeatCustomers ?? 0}
+              </p>
+            </div>
+            <div>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground">AI Spend</p>
+              <p className="s-font-display text-lg font-extrabold tabular-nums">
+                {fmtMicros(economy?.agent.aiCostMicros ?? 0)}
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* 3. Bottom Pastel-Washed Active Crew Cards */}
+      <div className="grid gap-4 md:grid-cols-3">
+        {crewStrip.map((item) => {
+          const member = CREW_BY_ID[item.crewId];
+          return (
+            <Link key={item.crewId} href={item.href}>
+              <div
+                className={`${member.washClass} group flex items-center justify-between gap-3 rounded-2xl border border-card-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer`}
+                data-testid={`crew-strip-${item.crewId}`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <CrewAvatar id={item.crewId} size={46} showStatusDot ringWidth={1.5} />
+                  <div className="min-w-0">
+                    <p className="s-font-display text-base font-extrabold leading-tight truncate">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">{item.subtitle}</p>
+                    <span className="mt-1.5 inline-block rounded-full border border-border bg-card/85 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      {item.meta}
+                    </span>
+                  </div>
+                </div>
+                <div className="shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+                  <MiniSpark color={item.sparkColor} />
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* 4. Launch Checklist (auto-hides once store is live & configured) */}
+      <LaunchChecklist activeStore={activeStore} storeProducts={storeProducts} />
+
+      {/* 5. Top Products snapshot when sales exist */}
+      {analytics && analytics.topProducts.length > 0 && (
+        <div className="rounded-2xl border border-card-border bg-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <h3 className="s-font-display text-lg font-extrabold">Top earners on your shelf</h3>
+            </div>
+            <Link href="/dashboard/analytics" className="text-xs font-semibold text-muted-foreground hover:text-foreground">
+              Full analytics →
+            </Link>
+          </div>
+          <div className="divide-y divide-dashed divide-border">
+            {analytics.topProducts.slice(0, 4).map((p) => (
+              <div key={p.title} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="font-medium truncate">{p.title}</span>
+                <div className="flex items-center gap-4 shrink-0 font-mono text-xs">
+                  <span className="text-muted-foreground">{p.count} sold</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                    {fmtUsd(p.revenue)}
                   </span>
                 </div>
               </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-40 text-center">
-                <BarChart3 className="h-8 w-8 text-muted-foreground/30 mb-3 dv-float" />
-                <p className="text-sm text-muted-foreground">No revenue yet</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">Your first sale will light up this chart</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0">
-            <CardTitle className="text-base font-semibold">Top Products</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <Skeleton className="h-4 w-4 rounded-full" />
-                    <Skeleton className="h-4 w-32 flex-1" />
-                    <Skeleton className="h-4 w-16" />
-                  </div>
-                ))}
-              </div>
-            ) : analytics?.topProducts && analytics.topProducts.length > 0 ? (
-              <div className="space-y-3" data-testid="list-top-products">
-                {analytics.topProducts.map((product, i) => (
-                  <div key={product.title} className="flex items-center gap-3 dv-fade-in" style={{ animationDelay: `${i * 80}ms` }}>
-                    <div className="flex items-center justify-center h-6 w-6 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
-                      {i + 1}
-                    </div>
-                    <span className="flex-1 text-sm font-medium truncate">{product.title}</span>
-                    <Badge variant="secondary">{product.count} sold</Badge>
-                    <span className="text-sm font-bold tabular-nums">${(product.revenue / 100).toFixed(2)}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-32 text-center">
-                <TrendingUp className="h-8 w-8 text-muted-foreground/30 mb-3 dv-float" />
-                <p className="text-sm text-muted-foreground">No sales data yet</p>
-                <p className="text-xs text-muted-foreground/60 mt-1">Your bestsellers will appear here</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {analytics && analytics.totalOrders > 0 && (
-        <GdpLevelBar totalCents={analytics.totalRevenue} />
-      )}
-
-      {analytics && analytics.totalOrders === 0 && analytics.totalProducts > 0 && (
-        <Card className="border-dashed dv-fade-in">
-          <CardContent className="flex items-center gap-4 py-5 flex-wrap">
-            <div className="flex items-center justify-center h-10 w-10 rounded-md bg-primary/10 shrink-0">
-              <Zap className="h-5 w-5 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold">Your products are ready — now share the link</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Send your storefront URL to potential customers and watch orders roll in.
-              </p>
-            </div>
-            <a href={getStorePublicUrl(activeStore)} target="_blank" rel="noopener noreferrer">
-              <Button size="sm" data-testid="button-share-tip">
-                <ArrowRight className="h-3.5 w-3.5 mr-1.5" />
-                Visit Store
-              </Button>
-            </a>
-          </CardContent>
-        </Card>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

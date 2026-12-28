@@ -1,63 +1,43 @@
-# Brand
+# Sellisy Brand DNA v2.0 — "The Governor & Your Economy Crew"
 
-## Logo
+## Slogan & Positioning
 
-**SELL**`I`**SY** set in **Bebas Neue**, all caps. The middle `I` is the only character colored — it's the primary yellow (`text-primary` / `#F5E642`). Everything else inherits foreground.
+- **Slogan:** **Grow your own economy.**
+- **Supporting line:** *Other platforms stop at checkout. Sellisy starts there.*
+- **Core Equation:** `Your Economy = Customers × Lifetime Value`
 
-```html
-<span class="font-display tracking-tight">
-  SELL<span class="text-primary">I</span>SY
-</span>
-```
+## Wordmark (`SellisyWordmark`)
 
-## Voice
+**SELL`I`SY** set in **Bricolage Grotesque** (800 ExtraBold), with the center `I` framed in a Signal Yellow (`#F5E642`) pill badge so it reads with crisp contrast on both Archival Paper and Midnight Studio surfaces.
 
-- Editorial, sticker-culture, confident.
-- Short labels, mono-cased, letter-spaced (`s-label` / `cta-mono`).
-- Headlines are oversized Bebas Neue with tight `-1px` tracking and `0.9` line-height — they're meant to feel like print posters, not buttons.
+## Surface Rhythm (Dual-Polarity)
 
-## Ambient orbs
+- **Archival Paper (Default):** Warm `#F7F5EE` canvas with subtle ink dot-grid (`.s-paper-dots`), pure white `#FFFFFF` rounded cards, soft pastel top-washes (`.s-wash-*`) per crew specialist.
+- **Obsidian Power Blocks (`.s-obsidian-card`):** `#111114` high-contrast dark blocks reserved for the **Economy Scoreboard**, **Sublevels Showcase**, **Kinetic Ticker**, and **Closing CTA** — carrying Sellisy's GPU-composited drifting ambient orbs and glowing yellow-to-pink `RevenuePulse` curve.
+- **Dark / Calm Modes:** Built-in toggles in the Dashboard sidebar footer (`useTheme()`).
 
-Three slow-drifting blurred orbs (yellow, teal, pink) sit in a fixed wrapper behind landing/auth content to give depth to the near-black background.
+## Typography (100% Self-Hosted in `client/public/fonts/`)
 
-- Each orb is GPU-composited (`transform: translateZ(0)`, `contain: layout paint`) so blur isn't re-rasterized on scroll.
-- Animation cadences: `90s`, `105s`, `95s` — long on purpose, almost subliminal.
-- Opacities: `~3.5–4.5%`. They suggest depth, never compete with content.
-- Honors `prefers-reduced-motion` (animation disabled).
+- **Display & Big Money:** `Bricolage Grotesque` (600–800) via `.s-font-display` / `font-display`
+- **UI & Body:** `Plus Jakarta Sans` (fallback `DM Sans`, `Inter`)
+- **Ledgers, Telemetry & Money:** `JetBrains Mono` (`tabular-nums`)
 
-```css
-.s-ambient-orb--yellow { background: radial-gradient(circle, rgba(245,230,66,0.045) 0%, transparent 70%); }
-.s-ambient-orb--teal   { background: radial-gradient(circle, rgba(0,245,212,0.035) 0%, transparent 70%); }
-.s-ambient-orb--pink   { background: radial-gradient(circle, rgba(255,60,172,0.035) 0%, transparent 70%); }
-```
+## The 8-Person Economy Crew (`client/public/crew/`)
 
-## Hero treatments
+1. **The Governor** (`governor.jpg`, `governor-desk.jpg`) — Chief Economist & Crew Lead (`LIVE`)
+2. **Support** (`support.jpg`) — 24/7 Portal Concierge (`LIVE`)
+3. **Reputation** (`reputation.jpg`) — Review Replies & Social Proof (`LIVE`)
+4. **Growth** (`growth.jpg`) — Customer Memory & Win-Back (`LIVE`)
+5. **Offers** (`offers.jpg`) — Bundles, Upsells & Memberships (`NEXT`)
+6. **Sublevels** (`sublevels.jpg`) — Alive Interactive Products (`SUBLEVELS LIVE`)
+7. **Finder** (`finder.jpg`) — New Buyer Discovery & Affiliates (`PLANNED`)
+8. **Campaigns** (`campaigns.jpg`) — Launch & Seasonal Campaigns (`PLANNED`)
 
-- **Hero grid** (`.s-hero-grid`): 80×80px line grid at `rgba(255,255,255,0.035)`, masked with a radial ellipse so it fades to transparent at the edges.
-- **Grain** (`.s-grain`): full-bleed noise overlay at `opacity: 0.04` for film-grain texture.
-- **Floating cards**: showcase cards that gently bob via `s-float-card` keyframe; each card carries a `--card-rotate` custom property so the float preserves its tilt.
+## Reusable Crew Components (`client/src/components/crew/`)
 
-## Auth splash
-
-Standalone `/auth` page is its own brand surface:
-- Same dark palette as app
-- Hero grid + ambient orbs
-- Floating showcase cards (revenue, products, store, delivery) on the right
-- Clerk widget centered left
-- Skeleton shimmer (`.s-skeleton-shimmer`) while Clerk hydrates
-
-## Brand colors (landing page accent palette)
-
-These are scoped to `.landing-page` only — they are **not** app-wide tokens. Use them for marketing surfaces.
-
-```css
---s-black:  #050505;
---s-white:  #FAFAF5;
---s-yellow: #F5E642;
---s-orange: #FF6B35;
---s-pink:   #FF3CAC;
---s-teal:   #00F5D4;
---s-cream:  #F0E6D3;
-```
-
-For all other surfaces (dashboard, storefront chrome) use the semantic tokens in [colors.md](colors.md).
+- `SellisyWordmark` — evolved `SELL[I]SY` logo
+- `CrewAvatar` — circular bold-ink portrait with `"Psst, poke them"` spring bounce
+- `CrewHeroBanner` — Governor desk hero with flanking poke-able crew & live speech bubbles
+- `CrewOrgMap` — visual org chart connecting The Governor to all 7 specialists
+- `LifetimeLedgerCard` — signature receipt-style buyer lifetime ledger (`$19 → $367`)
+- `AskGovernorPill` — persistent bottom-right floating concierge pill & briefing drawer

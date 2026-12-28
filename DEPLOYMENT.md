@@ -167,7 +167,9 @@ The Coolify database is normally not reachable from the internet. Run `psql` fro
 
 ### Behind Cloudflare
 
-If the domain is proxied through Cloudflare (orange cloud), requests pass two proxies: Cloudflare, then Coolify's. Set `TRUST_PROXY_HOPS=2` so rate limits see each visitor's real address, **and** restrict the server's firewall for ports 80/443 to Cloudflare's IP ranges. Without the firewall rule, leave it at the default `1`.
+Nothing to configure. The app recognises Cloudflare's published addresses and works out each visitor's real address on its own, with or without Cloudflare in front, and request headers cannot fake it. Leave `TRUST_PROXY_HOPS` unset.
+
+Recommended anyway: restrict the server's firewall for ports 80/443 to Cloudflare's IP ranges, so nobody can reach the server while skipping Cloudflare's protection (this is also what stops floods such as HTTP/2 Rapid Reset before they reach you).
 
 ## Compliance and AI (added December 2026)
 
@@ -177,7 +179,7 @@ If the domain is proxied through Cloudflare (orange cloud), requests pass two pr
 | `AGENT_MODEL` | No | Model behind store agents. Default `claude-opus-5-5`. Set `claude-haiku-5-5` for the lowest cost per run. |
 | `SUBLEVEL_MODEL` | No | Model for building Sublevels and reviewing learner answers. Falls back to `AGENT_MODEL`. |
 | `AGENT_EFFORT` | No | Reasoning effort for agents (`low` default). |
-| `TRUST_PROXY_HOPS` | No | Reverse proxies in front of the app. Default `1` (Coolify's proxy). See "Behind Cloudflare". |
+| `TRUST_PROXY_HOPS` | No | How many proxies of your own sit directly in front of the app. Default `1` (Coolify's proxy). Cloudflare is detected automatically and is not counted. |
 | `PLATFORM_AI_DAILY_LIMIT_USD` | No | Safety breaker: when a server instance has spent this much on AI in one UTC day, all AI features pause until midnight. Default `50`. |
 
 Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`, `0034_customer_touches.sql`.

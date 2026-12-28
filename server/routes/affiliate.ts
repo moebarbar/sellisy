@@ -44,11 +44,10 @@ function hash(input: string): string {
 }
 
 function getClientIp(req: Request): string {
-  // Cloudflare's CF-Connecting-IP (edge-set) or req.ip (honors `trust proxy`).
-  // The leftmost X-Forwarded-For is client-supplied — rotating it per request
-  // would bypass affiliate click dedup and inflate click counts.
-  const cf = req.headers["cf-connecting-ip"];
-  if (typeof cf === "string" && cf.trim()) return cf.trim();
+  // req.ip only (resolved by the rule in server/lib/client-ip.ts). Headers
+  // such as CF-Connecting-IP or X-Forwarded-For are client-supplied when the
+  // server is reached directly; rotating them per request would bypass click
+  // dedup and inflate an affiliate's click counts.
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
