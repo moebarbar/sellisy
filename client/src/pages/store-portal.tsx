@@ -5,6 +5,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { useRoute, Link, useLocation } from "wouter";
 import { getStoreBasePath } from "@/lib/utils";
+import { getTheme } from "@/components/storefront/themes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -76,7 +77,7 @@ type PurchaseDetail = {
 };
 
 function useStoreBranding(templateKey: string | undefined) {
-  const isNeon = templateKey === "neon";
+  const isNeon = getTheme(templateKey || "")?.defaultMode === "dark";
   return {
     isNeon,
     bg: isNeon ? "bg-[#0a0a0f]" : "bg-[#faf9f6]",

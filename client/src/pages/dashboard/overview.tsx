@@ -226,7 +226,7 @@ function InlineStoreCreation() {
   const { setActiveStoreId } = useActiveStore();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
-  const [template, setTemplate] = useState("neon");
+  const [template, setTemplate] = useState("paper");
   const [slugError, setSlugError] = useState<string | null>(null);
 
   const mutation = useMutation({
@@ -241,7 +241,7 @@ function InlineStoreCreation() {
       if (store?.id) setActiveStoreId(store.id);
       setName("");
       setSlug("");
-      setTemplate("neon");
+      setTemplate("paper");
       setSlugError(null);
     },
     onError: (err: any) => {

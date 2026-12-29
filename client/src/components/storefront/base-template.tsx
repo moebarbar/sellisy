@@ -232,6 +232,11 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
   const handleBuy = async (product: StorefrontProduct) => {
     // Free ($0) products shouldn't reach here (they're lead magnets), but guard anyway
     if (product.priceCents === 0) return;
+    // Subscriptions require renewal-terms consent on the product detail page
+    if (product.billingInterval) {
+      window.location.href = `${basePath}/product/${product.slug || product.id}`;
+      return;
+    }
     addItem({
       productId: product.id,
       storeId: store.id,
@@ -578,6 +583,8 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
                         >
                           {product.isLeadMagnet ? (
                             <><Gift className="h-3.5 w-3.5 inline mr-1.5" />Get Free</>
+                          ) : product.billingInterval ? (
+                            <><ArrowRight className="h-3.5 w-3.5 inline mr-1.5" />View Plan</>
                           ) : (
                             <><ShoppingBag className="h-3.5 w-3.5 inline mr-1.5" />Add to Cart</>
                           )}
@@ -682,6 +689,8 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
                         >
                           {product.isLeadMagnet ? (
                             <><Gift className="h-4 w-4" />Get Free</>
+                          ) : product.billingInterval ? (
+                            <><ArrowRight className="h-4 w-4" />View Plan</>
                           ) : (
                             <><ShoppingBag className="h-4 w-4" />Add to Cart</>
                           )}

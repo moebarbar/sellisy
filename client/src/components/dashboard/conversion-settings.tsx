@@ -49,7 +49,9 @@ export function ConversionSettingsCard() {
       await apiRequest("PATCH", `/api/stores/${activeStoreId}`, data);
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "Saved", description: "Conversion settings updated." });
     },
     onError: () => toast({ title: "Error", description: "Failed to save.", variant: "destructive" }),

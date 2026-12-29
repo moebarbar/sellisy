@@ -45,6 +45,7 @@ export function TestimonialsSettingsCard() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: variables ? "Testimonials enabled" : "Testimonials disabled" });
     },
   });
@@ -58,6 +59,7 @@ export function TestimonialsSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "testimonials"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "Testimonial added" });
       resetForm();
     },
@@ -73,6 +75,7 @@ export function TestimonialsSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "testimonials"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "Testimonial updated" });
       resetForm();
     },
@@ -86,6 +89,7 @@ export function TestimonialsSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "testimonials"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "Testimonial deleted" });
     },
   });

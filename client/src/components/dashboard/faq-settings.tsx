@@ -42,6 +42,7 @@ export function FaqSettingsCard() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: variables ? "FAQ enabled" : "FAQ disabled" });
     },
   });
@@ -55,6 +56,7 @@ export function FaqSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "faqs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "FAQ added" });
       resetForm();
     },
@@ -70,6 +72,7 @@ export function FaqSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "faqs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "FAQ updated" });
       resetForm();
     },
@@ -83,6 +86,7 @@ export function FaqSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "faqs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "FAQ deleted" });
     },
   });

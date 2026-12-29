@@ -13,6 +13,7 @@ import { ProductReviews } from "@/components/storefront/product-reviews";
 import { trackEvent } from "@/lib/tracking";
 import { validatePwywAmount } from "@shared/pwyw";
 import { getStoreBasePath } from "@/lib/utils";
+import { getTheme } from "@/components/storefront/themes";
 import type { Store, Product, ProductImage } from "@shared/schema";
 
 type OrderBump = {
@@ -82,10 +83,7 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
     }
     return "dark";
   });
-
-  useEffect(() => {
-    localStorage.setItem("neon-mode", mode);
-  }, [mode]);
+  const [userToggled, setUserToggled] = useState(false);
 
   const isDark = mode === "dark";
 
@@ -108,6 +106,24 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
   const { data, isLoading, error } = useQuery<ProductDetailData>({
     queryKey: ["/api/storefront", slug, "product", productId],
   });
+
+  const storeTheme = data?.store?.templateKey ? getTheme(data.store.templateKey) : undefined;
+  useEffect(() => {
+    if (!storeTheme || userToggled) return;
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(storeTheme.modeStorageKey) as PDPMode | null;
+      setMode(saved || storeTheme.defaultMode);
+    } else {
+      setMode(storeTheme.defaultMode);
+    }
+  }, [storeTheme, userToggled]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (userToggled) {
+      localStorage.setItem(storeTheme?.modeStorageKey || "neon-mode", mode);
+    }
+  }, [mode, userToggled, storeTheme]);
 
   useEffect(() => {
     if (data?.store?.id && data?.product?.id) {
@@ -383,7 +399,7 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
             <ArrowLeft className="h-4 w-4" />
             <span className="text-sm font-medium">{store.name}</span>
           </a>
-          <button onClick={() => setMode(m => m === "dark" ? "light" : "dark")} className="pdp-mode-btn flex items-center justify-center w-9 h-9 rounded-lg" data-testid="button-pdp-theme-toggle" aria-label="Toggle theme">
+          <button onClick={() => { setUserToggled(true); setMode(m => m === "dark" ? "light" : "dark"); }} className="pdp-mode-btn flex items-center justify-center w-9 h-9 rounded-lg" data-testid="button-pdp-theme-toggle" aria-label="Toggle theme">
             {isDark ? <Sun className="h-4 w-4" style={{ color: c.textSec }} /> : <Moon className="h-4 w-4" style={{ color: c.textSec }} />}
           </button>
         </div>

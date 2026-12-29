@@ -265,6 +265,18 @@ export default function StoreSettingsPage() {
                       className="w-28 font-mono text-xs"
                       data-testid="input-settings-accent-hex"
                     />
+                    {accentColor && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 px-2.5 text-xs text-muted-foreground"
+                        onClick={() => setAccentColor("")}
+                        data-testid="button-reset-accent"
+                      >
+                        Reset
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -534,6 +546,7 @@ export default function StoreSettingsPage() {
                 try {
                   await apiRequest("PATCH", `/api/stores/${activeStore.id}`, { blogEnabled: checked });
                   queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
                   toast({ title: checked ? "Blog enabled" : "Blog disabled" });
                 } catch {
                   toast({ title: "Failed to update blog setting", variant: "destructive" });
@@ -564,6 +577,7 @@ export default function StoreSettingsPage() {
                 try {
                   await apiRequest("PATCH", `/api/stores/${activeStore.id}`, { allowImageDownload: checked });
                   queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
                   toast({ title: checked ? "Image download enabled" : "Image download disabled" });
                 } catch {
                   toast({ title: "Failed to update setting", variant: "destructive" });

@@ -33,6 +33,7 @@ export function NewsletterSettingsCard() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: variables ? "Newsletter enabled" : "Newsletter disabled" });
     },
   });
@@ -49,6 +50,7 @@ export function NewsletterSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "Newsletter settings saved" });
     },
     onError: (err: any) => {

@@ -41,6 +41,7 @@ export function AboutSettingsCard() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: variables ? "About section enabled" : "About section disabled" });
     },
   });
@@ -60,6 +61,7 @@ export function AboutSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "About section settings saved" });
     },
     onError: (err: any) => {

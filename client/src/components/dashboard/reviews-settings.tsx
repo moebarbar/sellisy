@@ -43,6 +43,7 @@ export function ReviewsSettingsCard() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: variables ? "Reviews enabled" : "Reviews disabled" });
     },
   });
@@ -54,6 +55,7 @@ export function ReviewsSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores", activeStoreId, "reviews"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/storefront"] });
       toast({ title: "Review deleted" });
     },
     onError: (err: any) => toast({ title: "Failed to delete", description: err.message, variant: "destructive" }),

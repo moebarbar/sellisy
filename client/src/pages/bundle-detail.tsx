@@ -10,6 +10,7 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 import { ProtectedImage } from "@/components/protected-image";
 import { trackEvent } from "@/lib/tracking";
 import { getStoreBasePath } from "@/lib/utils";
+import { getTheme } from "@/components/storefront/themes";
 import type { Store, Product, Bundle } from "@shared/schema";
 
 type BundleDetailData = {
@@ -32,10 +33,7 @@ export default function BundleDetailPage({ params: propParams }: { params?: { sl
     }
     return "dark";
   });
-
-  useEffect(() => {
-    localStorage.setItem("neon-mode", mode);
-  }, [mode]);
+  const [userToggled, setUserToggled] = useState(false);
 
   const isDark = mode === "dark";
 
@@ -46,6 +44,24 @@ export default function BundleDetailPage({ params: propParams }: { params?: { sl
   const { data, isLoading, error } = useQuery<BundleDetailData>({
     queryKey: ["/api/storefront", slug, "bundle", bundleId],
   });
+
+  const storeTheme = data?.store?.templateKey ? getTheme(data.store.templateKey) : undefined;
+  useEffect(() => {
+    if (!storeTheme || userToggled) return;
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(storeTheme.modeStorageKey) as BDPMode | null;
+      setMode(saved || storeTheme.defaultMode);
+    } else {
+      setMode(storeTheme.defaultMode);
+    }
+  }, [storeTheme, userToggled]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (userToggled) {
+      localStorage.setItem(storeTheme?.modeStorageKey || "neon-mode", mode);
+    }
+  }, [mode, userToggled, storeTheme]);
 
   useEffect(() => {
     if (data?.store?.id && data?.bundle?.id) {
@@ -327,7 +343,7 @@ export default function BundleDetailPage({ params: propParams }: { params?: { sl
             <ArrowLeft className="h-4 w-4" />
             <span className="text-sm font-medium">{store.name}</span>
           </a>
-          <button onClick={() => setMode(m => m === "dark" ? "light" : "dark")} className="bdp-mode-btn flex items-center justify-center w-9 h-9 rounded-lg" data-testid="button-bdp-theme-toggle" aria-label="Toggle theme">
+          <button onClick={() => { setUserToggled(true); setMode(m => m === "dark" ? "light" : "dark"); }} className="bdp-mode-btn flex items-center justify-center w-9 h-9 rounded-lg" data-testid="button-bdp-theme-toggle" aria-label="Toggle theme">
             {isDark ? <Sun className="h-4 w-4" style={{ color: c.textSec }} /> : <Moon className="h-4 w-4" style={{ color: c.textSec }} />}
           </button>
         </div>
