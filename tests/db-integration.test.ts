@@ -6,7 +6,7 @@ import { readFileSync } from "fs";
 // only type-checks is exercised for real: budget reservation, atomic claims,
 // the agent run state machine, approvals, and opt-outs.
 
-const h = vi.hoisted(() => ({ db: null as any, storage: { getStoreById: vi.fn() }, sendEmail: vi.fn(async () => {}) }));
+const h = vi.hoisted(() => ({ db: null as any, storage: { getStoreById: vi.fn(), getPublishedStoreProducts: vi.fn(async () => [] as any[]) }, sendEmail: vi.fn(async () => {}) }));
 
 vi.mock("../server/db", () => ({ get db() { return h.db; } }));
 vi.mock("../server/storage", () => ({ storage: h.storage }));
@@ -17,6 +17,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { eq, sql } from "drizzle-orm";
 import * as schema from "@shared/schema";
+import { socialAccounts, socialPosts } from "@shared/schema";
+import { accessTokenFor, closePinDraft, createPinDraft, getPinDraft, getPinnableProduct, getPinterestAccount, MAX_PER_WEEK, PIN_TRIGGER, planPins, publishPin, savePinterestConnection } from "../server/social/pins";
 import { agentActions, agentRuns, agents, customerTouches, sublevelProgress, sublevels, storeMessages, marketingOptOuts } from "@shared/schema";
 import { planTouches, TRIGGER } from "../server/agents/lifecycle";
 import { realAgentDeps } from "../server/agents/deps";
@@ -30,7 +32,7 @@ import { getProgress, markCompleted, reserveAiCall, settleSpend, refundPlayerCal
 import { isMarketingOptedOut, recordMarketingOptOut } from "../server/lib/marketing-email";
 import { _resetPlatformSpend } from "../server/lib/ai-limits";
 
-const MIGRATIONS = ["0030_agents.sql", "0031_marketing_opt_outs.sql", "0032_review_replies.sql", "0033_sublevels.sql", "0034_customer_touches.sql"];
+const MIGRATIONS = ["0030_agents.sql", "0031_marketing_opt_outs.sql", "0032_review_replies.sql", "0033_sublevels.sql", "0034_customer_touches.sql", "0035_social.sql"];
 
 beforeAll(async () => {
   const pg = new PGlite();
@@ -72,6 +74,11 @@ function fakeDeps(orders: { status: string }[] = []) {
     getCustomerProfile: vi.fn(async () => ({ firstOrderDate: null, lastOrderDate: null, daysSinceLastOrder: null, orderCount: 0, lifetimeSpend: "$0.00", purchases: [], reviews: [], messagesSent: 0, refundedOrders: 0 })),
     getRecommendableProduct: vi.fn(async () => null),
     sendGrowthEmail: vi.fn(async () => "sent" as const),
+    getPinnableProduct: vi.fn(async () => null),
+    createPinDraft: vi.fn(async () => ({ status: "unavailable" as const, message: "off" })),
+    getPinDraft: vi.fn(async () => null),
+    publishPin: vi.fn(async () => ({ status: "not_found" as const, message: "none" })),
+    closePinDraft: vi.fn(async () => {}),
   } satisfies AgentDeps;
 }
 
@@ -475,5 +482,187 @@ describe("growth agent (real DB)", () => {
     expect(e.revenueCents).toBe(17000);
     expect(e.valuePerCustomerCents).toBe(5667);
     expect(e.agent).toMatchObject({ emailsSent: 1, ordersAfter: 1, earnedCents: 5000 });
+  });
+});
+
+describe("finder agent: Pinterest pins (real DB)", () => {
+  const PRODUCTS = [
+    { id: "p1", title: "Budget Planner", priceCents: 1900, tagline: "A simple monthly planner", description: null },
+    { id: "p2", title: "Meal Prep Guide", priceCents: 900, tagline: null, description: "Thirty recipes" },
+  ];
+  const tokens = (expiresInMs = 3_600_000) => ({
+    accessToken: "access-1", refreshToken: "refresh-1", accessExpiresAt: new Date(Date.now() + expiresInMs),
+    refreshExpiresAt: new Date(Date.now() + 60 * 86_400_000), scope: "pins:write",
+  });
+  const generate = vi.fn(async () => ({ data: Buffer.from("img"), mimeType: "image/jpeg" as const, model: "test-image-model", costMicros: 33_600 }));
+  const put = vi.fn(async () => {});
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const pinInput = { title: "Budget planner for calm months", description: "A simple monthly budget planner you can print or fill in on a tablet.", altText: "An open planner on a tidy desk", imageIdea: "A tidy wooden desk with an open notebook and a cup of tea, soft morning light" };
+  const draftTurn = () => turn([{ type: "tool_use", id: "d1", name: "draft_pin", input: pinInput }]);
+  const postsOf = async (storeId: string) => h.db.select().from(socialPosts).where(eq(socialPosts.storeId, storeId));
+
+  async function seed({ connected = true, board = true } = {}) {
+    const storeId = `finder_${++n}`;
+    h.storage.getStoreById.mockImplementation(async (id: string) => ({ id, name: "Shop", ownerId: "owner", slug: "shop" }));
+    h.storage.getPublishedStoreProducts.mockImplementation(async () => PRODUCTS);
+    const [agent] = await h.db.insert(agents).values({ storeId, kind: "finder", enabled: true, autonomy: "auto" }).returning();
+    if (connected) {
+      await savePinterestConnection(storeId, tokens(), "shopowner");
+      if (board) await h.db.update(socialAccounts).set({ boardId: "111", boardName: "Planners" }).where(eq(socialAccounts.storeId, storeId));
+    }
+    return { storeId, agent };
+  }
+  const deps = (fetchImpl: typeof fetch) => ({
+    ...fakeDeps(),
+    getPinnableProduct: vi.fn(getPinnableProduct),
+    createPinDraft: vi.fn((p: any) => createPinDraft(p, { generate, put })),
+    getPinDraft: vi.fn(async (storeId: string, pinId: string) => getPinDraft(storeId, pinId)),
+    publishPin: vi.fn((storeId: string, pinId: string) => publishPin(storeId, pinId, fetchImpl)),
+    closePinDraft: vi.fn(closePinDraft),
+  });
+  async function drafted(fetchImpl: typeof fetch = vi.fn(async () => json({ id: "9001" })) as any) {
+    const s = await seed();
+    const [run] = await h.db.insert(agentRuns).values({ agentId: s.agent.id, storeId: s.storeId, triggerType: PIN_TRIGGER, triggerRef: "p1" }).returning();
+    const d = deps(fetchImpl);
+    // The model drafts, then asks to publish the draft it was given.
+    let call = 0;
+    const createMessage: CreateMessage = async (req) => {
+      call++;
+      if (call === 1) return draftTurn();
+      if (call === 2) {
+        const result = String((req.messages.at(-1) as any).content[0].content);
+        const pinId = /pinId (\S+)\./.exec(result)?.[1] ?? "missing";
+        return turn([{ type: "tool_use", id: "p1", name: "publish_pin", input: { pinId } }]);
+      }
+      return turn([{ type: "text", text: "Drafted one pin." }], "end_turn");
+    };
+    await processAgentRun(run.id, { createMessage, deps: d });
+    const runNow = async () => (await h.db.select().from(agentRuns).where(eq(agentRuns.id, run.id)))[0];
+    const [action] = await h.db.select().from(agentActions).where(eq(agentActions.runId, run.id));
+    return { ...s, run, runNow, action, deps: d, fetchImpl };
+  }
+
+  beforeEach(() => {
+    process.env.GUMROAD_TOKEN_ENCRYPTION_KEY = "ab".repeat(32);
+    generate.mockClear();
+    put.mockClear();
+  });
+
+  it("stores the connection encrypted, never in plain text", async () => {
+    const { storeId } = await seed();
+    const account = await getPinterestAccount(storeId);
+    expect(account.accessTokenEnc).not.toContain("access-1");
+    expect(account.refreshTokenEnc).not.toContain("refresh-1");
+    expect(await accessTokenFor(account)).toBe("access-1");
+  });
+
+  it("refreshes an expiring token before using it", async () => {
+    const { storeId } = await seed();
+    await h.db.update(socialAccounts).set({ accessExpiresAt: new Date(Date.now() + 60_000) }).where(eq(socialAccounts.storeId, storeId));
+    const fetchImpl = vi.fn(async () => json({ access_token: "access-2", expires_in: 3600, token_type: "bearer" }));
+    expect(await accessTokenFor(await getPinterestAccount(storeId), fetchImpl as any)).toBe("access-2");
+    expect(String((fetchImpl.mock.calls[0] as any[])[1].body)).toContain("grant_type=refresh_token");
+    // The refresh token was not rotated, so the old one is kept.
+    expect(await accessTokenFor(await getPinterestAccount(storeId), fetchImpl as any)).toBe("access-2");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("drafts the pin with a picture and waits for approval even when set to automatic", async () => {
+    const s = await drafted();
+    expect((await s.runNow()).status).toBe("waiting_approval");
+    expect(s.fetchImpl).not.toHaveBeenCalled();
+    const [post] = await postsOf(s.storeId);
+    expect(post).toMatchObject({ status: "draft", productId: "p1", title: pinInput.title, imageModel: "test-image-model" });
+    expect(post.link).toContain("/s/shop/product/p1?utm_source=pinterest");
+    expect(post.imageKey).toMatch(new RegExp(`^social/${s.storeId}/[0-9a-f-]+\\.jpg$`));
+    expect(put).toHaveBeenCalledOnce();
+    expect(s.action.tool).toBe("publish_pin");
+    expect(s.action.preview).toContain('on your board "Planners"');
+    expect(s.action.preview).toContain("AI-made");
+  });
+
+  it("counts the picture toward the run's cost", async () => {
+    const s = await drafted();
+    const textOnly = 3 * (1000 * 4 + 100 * 20);
+    expect((await s.runNow()).costMicros).toBe(textOnly + 33_600);
+  });
+
+  it("publishes exactly once on approval, with the AI label", async () => {
+    const s = await drafted();
+    const results = await Promise.all([decideAgentAction(s.action.id, s.storeId, true, s.deps), decideAgentAction(s.action.id, s.storeId, true, s.deps)]);
+    expect(results.filter((r) => r.status === "executed").length).toBe(1);
+    expect(s.fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = (s.fetchImpl as any).mock.calls[0];
+    expect(url).toBe("https://api.pinterest.com/v5/pins");
+    expect(init.headers.Authorization).toBe("Bearer access-1");
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({ board_id: "111", title: pinInput.title, ai_disclosures: { values: ["AI_MODIFIED"] }, media_source: { source_type: "image_url" } });
+    const [post] = await postsOf(s.storeId);
+    expect(post).toMatchObject({ status: "posted", externalId: "9001" });
+    expect((await s.runNow()).status).toBe("completed");
+  });
+
+  it("a rejected pin is never published", async () => {
+    const s = await drafted();
+    await decideAgentAction(s.action.id, s.storeId, false, s.deps);
+    expect(s.fetchImpl).not.toHaveBeenCalled();
+    expect((await postsOf(s.storeId))[0].status).toBe("rejected");
+  });
+
+  it("when Pinterest refuses the token, the pin fails and the store is asked to reconnect", async () => {
+    const s = await drafted(vi.fn(async () => json({ code: 2, message: "Authentication failed." }, 401)) as any);
+    const out = await decideAgentAction(s.action.id, s.storeId, true, s.deps);
+    expect(out.status).toBe("failed");
+    expect((await postsOf(s.storeId))[0].status).toBe("failed");
+    expect((await getPinterestAccount(s.storeId)).status).toBe("needs_reconnect");
+  });
+
+  it("a pin id from another store cannot be published or previewed", async () => {
+    const s = await drafted();
+    const other = await seed();
+    const [post] = await postsOf(s.storeId);
+    expect(await getPinDraft(other.storeId, post.id)).toBeNull();
+    expect((await publishPin(other.storeId, post.id, s.fetchImpl)).status).toBe("not_found");
+    expect(s.fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("a draft the agent never submits is closed, and one run makes one picture", async () => {
+    const s = await seed();
+    const [run] = await h.db.insert(agentRuns).values({ agentId: s.agent.id, storeId: s.storeId, triggerType: PIN_TRIGGER, triggerRef: "p1" }).returning();
+    await processAgentRun(run.id, { createMessage: scripted([draftTurn(), draftTurn()]), deps: deps(vi.fn() as any) });
+    expect(generate).toHaveBeenCalledOnce();
+    const posts = await postsOf(s.storeId);
+    expect(posts.length).toBe(1);
+    expect(posts[0].status).toBe("rejected");
+  });
+
+  it("refuses a product that is not published in the store", async () => {
+    const s = await seed();
+    const [run] = await h.db.insert(agentRuns).values({ agentId: s.agent.id, storeId: s.storeId, triggerType: PIN_TRIGGER, triggerRef: "not-mine" }).returning();
+    await processAgentRun(run.id, { createMessage: scripted([draftTurn()]), deps: deps(vi.fn() as any) });
+    const [after] = await h.db.select().from(agentRuns).where(eq(agentRuns.id, run.id));
+    expect(after.status).toBe("failed");
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("plans nothing until Pinterest is connected and a board is chosen", async () => {
+    const emit = vi.fn(async () => {});
+    expect(await planPins((await seed({ connected: false })).storeId, 2, new Date(), emit)).toEqual({ planned: 0, reason: "not_connected" });
+    expect(await planPins((await seed({ board: false })).storeId, 2, new Date(), emit)).toEqual({ planned: 0, reason: "not_connected" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("plans never-pinned products first, skips recent ones, and stops at the weekly limit", async () => {
+    const { storeId } = await seed();
+    const emit = vi.fn(async () => {});
+    const row = (productId: string, status = "posted") => ({ storeId, platform: "pinterest", productId, title: "t", description: "d", link: "l", imageKey: "k", imageUrl: "u", status });
+    await h.db.insert(socialPosts).values(row("p1"));
+    expect(await planPins(storeId, 2, new Date(), emit)).toEqual({ planned: 1 });
+    expect(emit).toHaveBeenCalledWith(storeId, PIN_TRIGGER, "p2");
+
+    await h.db.insert(socialPosts).values(Array.from({ length: MAX_PER_WEEK - 1 }, () => row("p2", "rejected")));
+    emit.mockClear();
+    expect(await planPins(storeId, 2, new Date(), emit)).toEqual({ planned: 0, reason: "weekly_limit" });
+    expect(emit).not.toHaveBeenCalled();
   });
 });

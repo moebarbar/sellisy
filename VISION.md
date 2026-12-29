@@ -60,10 +60,12 @@ Every store gets a team of agents. Each agent has a narrow job, a fixed set of t
 | Customer growth | Writes past customers a personal note at the right moment, with the product that fits them next | Built |
 | Offer | Proposes bundles, upsells, memberships and subscriptions from the seller's existing catalog | Next |
 | Product | Turns one product into several (an ebook into a Sublevel, an email course, a membership tier) | Planned |
-| Finder | Brings new customers: search pages, social posts on autopilot (Pinterest first), affiliate recruiting | Planned, needs platform access |
+| Finder | Brings new customers: search pages, social posts on autopilot (Pinterest first), affiliate recruiting | First version built: Pinterest pins with AI pictures, posted after approval. Needs platform access to go live |
 | Campaign | Plans and runs marketing campaigns across email and social | Planned |
 
 Later, sellers build their own agents in plain language, without code.
+
+How each agent is built, and what it must prove before it is switched on, is in [AGENTS_PLAN.md](AGENTS_PLAN.md).
 
 ### 4. Sellisy everywhere
 

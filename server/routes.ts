@@ -31,6 +31,7 @@ import { storesRouter } from "./routes/stores";
 import { aiLaunchRouter } from "./routes/ai-launch";
 import { agentsRouter } from "./routes/agents";
 import { sublevelsRouter } from "./routes/sublevels";
+import { socialRouter } from "./routes/social";
 import {
   effectiveTier,
   ensureUserProfile,
@@ -81,6 +82,7 @@ export async function registerRoutes(
   app.use(aiLaunchRouter);
   app.use(agentsRouter);
   app.use(sublevelsRouter);
+  app.use(socialRouter);
 
   // One-click unsubscribe. Stateless: HMAC of orderId is enough to authorize
   // the flip. Responds with a tiny HTML confirmation page so the user sees

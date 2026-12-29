@@ -3,6 +3,7 @@ import { db } from "../db";
 import { storage } from "../storage";
 import { agentActions, agentRuns, agents, customerTouches, storeMessages, storeReviews, products } from "@shared/schema";
 import { closeTouch, TRIGGER as LIFECYCLE_TRIGGER } from "./lifecycle";
+import { closeRunDrafts, PIN_TRIGGER, runImageCostMicros } from "../social/pins";
 import { isMarketingOptedOut } from "../lib/marketing-email";
 import { AGENT_CATALOG } from "./catalog";
 import { runAgentLoop, type CreateMessage } from "./loop";
@@ -166,6 +167,17 @@ export async function processAgentRun(
           ? `This customer bought from the store before but has not ordered in about two to three months.`
           : `This customer bought from the store two to four weeks ago and has had time to use what they bought.`) +
         ` Decide whether there is something worth writing to them about, and act according to your instructions.`;
+    } else if (run.triggerType === PIN_TRIGGER && run.triggerRef) {
+      const product = await deps.getPinnableProduct(run.storeId, run.triggerRef);
+      if (!product) return await fail("That product is no longer published in this store.");
+      ctx.productId = product.id;
+      // A generated picture posted in the seller's name is always their call.
+      autonomy = "ask";
+      userPrompt =
+        `Make one Pinterest pin for this product.\n\n` +
+        `<product>\nTitle: ${neutralizeUntrusted(product.title).slice(0, 200)}\nPrice: ${product.price}\n` +
+        `Description: ${neutralizeUntrusted(product.summary) || "none given"}\n</product>\n\n` +
+        `Act according to your instructions.`;
     } else {
       return await fail(`Unsupported trigger: ${run.triggerType}`);
     }
@@ -195,6 +207,10 @@ export async function processAgentRun(
       );
     }
 
+    // Pictures cost money too: they count toward the same monthly budget.
+    const isPinRun = run.triggerType === PIN_TRIGGER;
+    const totalCostMicros = costMicros(AGENT_MODEL, result.usage) + (isPinRun ? await runImageCostMicros(runId) : 0);
+
     const failed = result.stopped === "refusal" || result.stopped === "max_tokens" || result.stopped === "error";
     const error = result.stopped === "error" ? `The AI call failed: ${(result.errorMessage ?? "unknown error").slice(0, 300)}`
       : failed ? `Stopped early: ${result.stopped}`
@@ -209,9 +225,12 @@ export async function processAgentRun(
       error,
       inputTokens: result.usage.input + result.usage.cacheRead + result.usage.cacheWrite,
       outputTokens: result.usage.output,
-      costMicros: costMicros(AGENT_MODEL, result.usage),
+      costMicros: totalCostMicros,
     });
-    recordPlatformSpend(costMicros(AGENT_MODEL, result.usage));
+    recordPlatformSpend(totalCostMicros);
+
+    // A draft the agent never submitted for approval would sit unseen: close it.
+    if (isPinRun && result.pending.length === 0) await closeRunDrafts(runId, "The agent did not submit this draft.");
 
     // The agent chose not to write (or could not): close the planned contact.
     if (result.pending.length === 0 && ctx.touchId) {
@@ -311,6 +330,9 @@ export async function decideAgentAction(
 
   await settleRun(claimed.runId);
   if (c.touchId) await closeTouch(c.touchId, "You rejected the email the agent drafted.");
+  if (claimed.tool === "publish_pin" && typeof claimed.input.pinId === "string") {
+    await deps.closePinDraft(storeId, claimed.input.pinId, "You rejected this pin.");
+  }
   // A rejected reply means the customer still has no answer: hand it to the owner.
   if (claimed.tool === "send_reply" && c.messageId) {
     await forwardUnhandledMessage(

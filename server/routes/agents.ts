@@ -17,12 +17,12 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { db } from "../db";
 import { storage } from "../storage";
 import { isAuthenticated } from "../replit_integrations/auth";
-import { agentActions, agentRuns, agents, customerTouches, storeMessages } from "@shared/schema";
+import { agentActions, agentRuns, agents, customerTouches, socialPosts, storeMessages } from "@shared/schema";
 import { planTouches } from "../agents/lifecycle";
 import { getUserId, getUserPlanTier } from "./_helpers";
 import { MAX_AGENT_BUDGET_CENTS, clampBudget } from "../lib/ai-limits";
@@ -36,7 +36,7 @@ import { AGENT_MODEL } from "../agents/model";
 export const agentsRouter = Router();
 
 /** Resolves the store only if the caller owns it; otherwise answers 404. */
-async function ownedStore(req: Request, res: Response) {
+export async function ownedStore(req: Request, res: Response) {
   const store = await storage.getStoreById(req.params.id as string);
   if (!store || store.ownerId !== getUserId(req)) {
     res.status(404).json({ message: "Store not found" });
@@ -119,7 +119,13 @@ agentsRouter.get("/api/stores/:id/agent-actions", isAuthenticated, async (req, r
     .where(eq(agentActions.storeId, store.id))
     .orderBy(sql`(${agentActions.status} = 'pending') desc`, desc(agentActions.createdAt))
     .limit(50);
-  res.json(rows);
+
+  // Pins are approved by looking at them: attach the picture to each one.
+  const pinIds = rows.filter((r) => r.tool === "publish_pin" && typeof r.input.pinId === "string").map((r) => r.input.pinId as string);
+  const pins = pinIds.length
+    ? await db.select({ id: socialPosts.id, imageUrl: socialPosts.imageUrl }).from(socialPosts).where(and(eq(socialPosts.storeId, store.id), inArray(socialPosts.id, pinIds)))
+    : [];
+  res.json(rows.map((r) => ({ ...r, imageUrl: pins.find((p) => p.id === r.input.pinId)?.imageUrl ?? null })));
 });
 
 for (const decision of ["approve", "reject"] as const) {

@@ -112,6 +112,8 @@ export default function PrivacyPolicy() {
                   { name: "Brevo", purpose: "Email delivery: recipient address and email content" },
                   { name: "Hetzner", purpose: "Servers that run the application, database and background jobs: all service data" },
                   { name: "Anthropic", purpose: "AI features: store and product text, customer messages, reviews and purchase history when a creator enables an agent, and answers you submit for AI review in an interactive product" },
+                  { name: "Google (Gemini)", purpose: "AI image generation for creators who use it: a description of the picture to make, based on product text. No customer data" },
+                  { name: "Pinterest", purpose: "Only for creators who connect their Pinterest account: the pins they approve (title, description, picture, link to the product)" },
                   { name: "Sentry", purpose: "Error reports (when enabled): technical error details, no personal profile" },
                   { name: "Analyio", purpose: "Marketing analytics on the sellisy.com home page, only if you allow it" },
                   { name: "Gumroad", purpose: "Only when a creator imports their Gumroad catalog: their Gumroad access token and product data" },

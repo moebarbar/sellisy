@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CrewOrgMap } from "@/components/crew/CrewOrgMap";
 import { CrewAvatar } from "@/components/crew/CrewAvatar";
 import { CREW_MEMBERS, crewForAgentKind, type CrewId } from "@/components/crew/crew-data";
+import { FinderPanel } from "@/components/crew/FinderPanel";
 import { Link } from "wouter";
 import {
   Check,
@@ -50,6 +51,7 @@ type Action = {
   status: string;
   result: string | null;
   createdAt: string;
+  imageUrl?: string | null;
 };
 
 type Step =
@@ -207,7 +209,7 @@ function AgentCard({ agent, storeId, highlighted }: { agent: AgentRow; storeId: 
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-lg">{agent.title}</CardTitle>
               <Badge variant="secondary" className="font-mono text-[10px] border-0 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                LIVE
+                {agent.kind === "finder" ? "BETA" : "LIVE"}
               </Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{agent.description}</p>
@@ -225,6 +227,7 @@ function AgentCard({ agent, storeId, highlighted }: { agent: AgentRow; storeId: 
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
+        {agent.kind === "finder" && <FinderPanel storeId={storeId} agentOn={agent.enabled} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label>Messages written in your name</Label>
@@ -452,7 +455,7 @@ export default function AgentsPage() {
             </p>
           ) : (
             pending.map((a) => {
-              const crew = crewForAgentKind(a.tool);
+              const crew = crewForAgentKind(a.tool === "publish_pin" ? "finder" : a.tool);
               return (
                 <div key={a.id} className="rounded-xl border border-border bg-card p-4" data-testid={`row-action-${a.id}`}>
                   <div className="flex items-start gap-3">
@@ -461,7 +464,15 @@ export default function AgentsPage() {
                       <p className="font-mono text-xs text-muted-foreground">
                         {crew.label} · {a.tool}
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm">{a.preview}</p>
+                      {a.imageUrl && (
+                        <img
+                          src={a.imageUrl}
+                          alt="The picture for this pin"
+                          className="mt-2 w-40 rounded-lg border border-border"
+                          data-testid={`img-action-${a.id}`}
+                        />
+                      )}
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{a.preview}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button
                           size="sm"

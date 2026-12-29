@@ -9,6 +9,7 @@ import { baseLayout, ctaButton, sectionHeading, sendDownloadLinkEmail } from "..
 import { sendMarketingEmail } from "../lib/marketing-email";
 import { storePublicUrl } from "../lib/store-url";
 import type { AgentDeps } from "./types";
+import { closePinDraft, createPinDraft, getPinDraft, getPinnableProduct, publishPin } from "../social/pins";
 
 // Production implementations of the services the tools call. Every function
 // takes the storeId from the server-side context and scopes its query by it.
@@ -235,6 +236,15 @@ export const realAgentDeps: AgentDeps = {
       throw err;
     }
   },
+
+  getPinnableProduct,
+  createPinDraft: (p) => createPinDraft(p),
+  async getPinDraft(storeId, pinId) {
+    const d = await getPinDraft(storeId, pinId);
+    return d && { title: d.title, description: d.description, link: d.link, imageUrl: d.imageUrl, boardName: d.boardName };
+  },
+  publishPin: (storeId, pinId) => publishPin(storeId, pinId),
+  closePinDraft,
 
   async notifyOwner(storeId, subject, body) {
     const store = await storage.getStoreById(storeId);

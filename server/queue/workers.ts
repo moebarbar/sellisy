@@ -91,6 +91,12 @@ export async function startWorkers() {
           console.log(`[growth] sweep: ${out.planned} contact(s) planned across ${out.stores} store(s)`);
           return;
         }
+        if (job.name === 'pin-sweep') {
+          const { runPinSweep } = await import('../social/pins');
+          const out = await runPinSweep();
+          console.log(`[finder] sweep: ${out.planned} pin(s) planned across ${out.stores} store(s)`);
+          return;
+        }
         return processAgentRun(job.data.runId);
       },
       { connection: redisConnection, concurrency: 4 },
@@ -100,6 +106,9 @@ export async function startWorkers() {
     // Deterministic jobId upserts the schedule across restarts.
     const { agentRunQueue } = await import('./queues');
     await agentRunQueue.add('growth-sweep', {}, { repeat: { pattern: '0 14 * * *' }, jobId: 'growth-sweep-repeat' });
+    // Finder agent: one pin per store on Mon, Wed and Fri (15:00 UTC). The
+    // weekly cap in social/pins.ts applies on top of this.
+    await agentRunQueue.add('pin-sweep', {}, { repeat: { pattern: '0 15 * * 1,3,5' }, jobId: 'pin-sweep-repeat' });
     console.log('[queue] agent-run worker started');
   } catch (err: any) {
     console.error('[queue] failed to start agent-run worker:', err?.message);

@@ -37,6 +37,8 @@ export interface ToolContext {
   reviewId?: string;
   /** The planned customer contact that triggered the run (growth agent). */
   touchId?: string;
+  /** The product a social post is being made for (finder agent). */
+  productId?: string;
 }
 
 /** Side-effecting services, injected so the loop is testable without a DB. */
@@ -52,6 +54,13 @@ export interface AgentDeps {
   getCustomerProfile(storeId: string, email: string): Promise<CustomerProfile>;
   /** A published product of this store the customer does not own yet, or null. */
   getRecommendableProduct(storeId: string, email: string, productId: string): Promise<{ title: string; price: string; url: string } | null>;
+  /** A published product of this store, with its tagged public link, or null. */
+  getPinnableProduct(storeId: string, productId: string): Promise<{ id: string; title: string; price: string; url: string; summary: string } | null>;
+  /** Generates the image and saves a pin draft. Publishes nothing. */
+  createPinDraft(p: { storeId: string; runId: string; productId: string; title: string; description: string; altText: string; imageIdea: string }): Promise<PinDraftResult>;
+  getPinDraft(storeId: string, pinId: string): Promise<{ title: string; description: string; link: string; imageUrl: string; boardName: string | null } | null>;
+  publishPin(storeId: string, pinId: string): Promise<{ status: "posted"; externalId: string } | { status: "not_found" | "not_connected" | "failed"; message: string }>;
+  closePinDraft(storeId: string, pinId: string, note: string): Promise<void>;
   sendGrowthEmail(p: { storeId: string; touchId: string; to: string; subject: string; body: string; productId: string | null; baseUrl: string }): Promise<GrowthSendResult>;
 }
 
@@ -67,6 +76,10 @@ export interface CustomerProfile {
   messagesSent: number;
   refundedOrders: number;
 }
+
+export type PinDraftResult =
+  | { status: "ok"; id: string; imageUrl: string }
+  | { status: "unavailable" | "invalid_product" | "already_drafted" | "weekly_limit" | "image_failed"; message: string };
 
 export type GrowthSendResult =
   | "sent"

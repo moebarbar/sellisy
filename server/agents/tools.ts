@@ -178,6 +178,60 @@ export const sendGrowthEmail: AgentTool<{ subject: string; body: string; product
   },
 };
 
+const NO_URLS = /https?:\/\/|www\./i;
+
+export const draftPin: AgentTool<{ title: string; description: string; altText: string; imageIdea: string }> = {
+  name: "draft_pin",
+  description: "Draft ONE Pinterest pin for the product this run is about. You write the title, description, alt text and a description of the picture; the picture is then generated for you and the draft is saved. Nothing is published by this tool. The link to the product page is added automatically, so never write URLs. Call it once.",
+  risk: "write",
+  schema: z.object({
+    title: z.string().min(8).max(100),
+    description: z.string().min(40).max(800),
+    altText: z.string().min(10).max(500),
+    imageIdea: z.string().min(20).max(600),
+  }).strict(),
+  inputSchema: obj({
+    title: { type: "string", description: "Pin title, at most 100 characters. Says plainly what the product is and who it is for." },
+    description: { type: "string", description: "Pin description, 40 to 800 characters. Natural sentences using the words people search for. No URLs, no hashtag lists, no invented prices or discounts." },
+    altText: { type: "string", description: "What the picture shows, for people using screen readers. At most 500 characters." },
+    imageIdea: { type: "string", description: "The picture to generate: a concrete scene (setting, objects, mood, colours). No words in the image, no real people, no brands." },
+  }, ["title", "description", "altText", "imageIdea"]),
+  preview: (i) => `Draft a Pinterest pin: "${i.title}"`,
+  async execute(input, ctx, deps) {
+    if (!ctx.productId) return "No product is attached to this run.";
+    if (NO_URLS.test(input.title) || NO_URLS.test(input.description)) {
+      return "Do not write URLs: the link to the product page is added automatically. Remove them and call draft_pin again.";
+    }
+    const r = await deps.createPinDraft({ storeId: ctx.storeId, runId: ctx.runId, productId: ctx.productId, ...input });
+    if (r.status === "ok") return `Draft saved with pinId ${r.id}. The picture was generated. Now call publish_pin with this pinId.`;
+    return `The pin was not drafted: ${r.message} Do not try again; finish with a brief summary.`;
+  },
+};
+
+export const publishPin: AgentTool<{ pinId: string }> = {
+  name: "publish_pin",
+  description: "Publish a pin you drafted with draft_pin to the store's Pinterest board. Pass the pinId that draft_pin returned. The store owner sees the picture and the text first.",
+  risk: "public",
+  schema: z.object({ pinId: z.string().min(1).max(64) }).strict(),
+  inputSchema: obj({ pinId: { type: "string", description: "The pinId returned by draft_pin" } }, ["pinId"]),
+  preview: (i) => `Publish pin ${i.pinId} to Pinterest`,
+  async prepare(input, ctx, deps) {
+    const draft = await deps.getPinDraft(ctx.storeId, input.pinId);
+    if (!draft) return { error: "No draft with that pinId exists for this store. Use the pinId returned by draft_pin." };
+    return {
+      preview:
+        `Post this pin to Pinterest${draft.boardName ? `, on your board "${draft.boardName}"` : ""}:\n\n` +
+        `${draft.title}\n\n${draft.description}\n\n` +
+        `Links to: ${draft.link}\nThe picture is AI-made and will be labelled as such on Pinterest.`,
+    };
+  },
+  failed: (result) => !result.startsWith("The pin is live"),
+  async execute(input, ctx, deps) {
+    const r = await deps.publishPin(ctx.storeId, input.pinId);
+    return r.status === "posted" ? `The pin is live on Pinterest (id ${r.externalId}).` : r.message;
+  },
+};
+
 export const TOOL_REGISTRY: Record<string, AgentTool> = Object.fromEntries(
-  [getStoreInfo, searchProducts, lookupCustomerOrders, resendDownloadLink, sendReply, escalateToOwner, postReviewReply, getCustomerProfile, sendGrowthEmail].map((t) => [t.name, t]),
+  [getStoreInfo, searchProducts, lookupCustomerOrders, resendDownloadLink, sendReply, escalateToOwner, postReviewReply, getCustomerProfile, sendGrowthEmail, draftPin, publishPin].map((t) => [t.name, t]),
 );

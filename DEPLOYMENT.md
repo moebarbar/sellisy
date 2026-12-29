@@ -182,6 +182,20 @@ Recommended anyway: restrict the server's firewall for ports 80/443 to Cloudflar
 | `TRUST_PROXY_HOPS` | No | How many proxies of your own sit directly in front of the app. Default `1` (Coolify's proxy). Cloudflare is detected automatically and is not counted. |
 | `PLATFORM_AI_DAILY_LIMIT_USD` | No | Safety breaker: when a server instance has spent this much on AI in one UTC day, all AI features pause until midnight. Default `50`. |
 
-Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`, `0034_customer_touches.sql`.
+Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`, `0034_customer_touches.sql`, `0035_social.sql`.
+
+## Finder agent: AI images and Pinterest (added December 2026)
+
+| Variable | Required | What it does |
+|---|---|---|
+| `GEMINI_API_KEY` | For any AI image | Google Gemini key used to generate pictures. Needs a paid tier: image output is not on the free tier. Without it, no pins can be made. |
+| `GEMINI_IMAGE_MODEL` | No | Image model. Default `gemini-nano-banana-3`. |
+| `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` | For Pinterest | From your app at developers.pinterest.com. |
+| `PINTEREST_API_BASE` | No | Default `https://api.pinterest.com/v5`. While the app only has Trial access, set `https://api-sandbox.pinterest.com/v5`. |
+| `GUMROAD_TOKEN_ENCRYPTION_KEY` | For Pinterest | Already used for Gumroad import. The same key encrypts stored Pinterest tokens. 64 hex characters. |
+
+In the Pinterest developer app, register this redirect URI exactly: `{APP_URL}/api/social/pinterest/callback`.
+
+Generated pictures are saved under `social/` in the R2 bucket and must be publicly readable at `R2_PUBLIC_URL`, because Pinterest downloads the picture from that address.
 
 Stripe: enable the `customer.subscription.deleted` event on the platform webhook endpoint, so an ended plan returns the account to the base tier.

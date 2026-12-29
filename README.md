@@ -2,7 +2,7 @@
 
 A multi-tenant SaaS platform for selling digital products — storefronts, payments, content creation, and more.
 
-**Where this is going:** see [VISION.md](VISION.md) for the full plan: what Sellisy is trying to become and the build order.
+**Where this is going:** see [VISION.md](VISION.md) for the full plan: what Sellisy is trying to become and the build order. [AGENTS_PLAN.md](AGENTS_PLAN.md) says how each agent is built and what it must prove before it is switched on.
 
 ## What it does
 

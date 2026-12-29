@@ -1267,6 +1267,62 @@ export const customerTouches = pgTable("customer_touches", {
 ]);
 export type CustomerTouch = typeof customerTouches.$inferSelect;
 
+// A store's connection to a social platform (Pinterest first). Tokens are
+// stored encrypted (AES-256-GCM, server/crypto/token-encryption.ts) and never
+// returned to the browser. One connection per store per platform.
+export const socialAccounts = pgTable("social_accounts", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  platform: varchar("platform", { length: 20 }).notNull(), // pinterest
+  accountName: varchar("account_name", { length: 120 }),
+  accessTokenEnc: text("access_token_enc"),
+  refreshTokenEnc: text("refresh_token_enc"),
+  accessExpiresAt: timestamp("access_expires_at"),
+  refreshExpiresAt: timestamp("refresh_expires_at"),
+  scope: text("scope"),
+  // Where posts go (a Pinterest board). Chosen by the owner after connecting.
+  boardId: varchar("board_id", { length: 64 }),
+  boardName: varchar("board_name", { length: 200 }),
+  // active | needs_reconnect | disconnected
+  status: varchar("status", { length: 20 }).notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("social_accounts_store_platform_idx").on(t.storeId, t.platform),
+]);
+export type SocialAccount = typeof socialAccounts.$inferSelect;
+
+// One social post the finder agent drafted. The image is generated when the
+// draft is made, so the owner approves exactly what will be published.
+export const socialPosts = pgTable("social_posts", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  platform: varchar("platform", { length: 20 }).notNull(),
+  productId: varchar("product_id", { length: 64 }).notNull(),
+  runId: varchar("run_id", { length: 64 }),
+  title: varchar("title", { length: 100 }).notNull(),
+  description: text("description").notNull(),
+  altText: text("alt_text"),
+  link: text("link").notNull(),
+  imageKey: text("image_key").notNull(),
+  imageUrl: text("image_url").notNull(),
+  imagePrompt: text("image_prompt"),
+  imageModel: varchar("image_model", { length: 60 }),
+  // What the image cost to generate, in micro-dollars. Counts toward the
+  // agent's monthly budget together with the run's text cost.
+  imageCostMicros: integer("image_cost_micros").notNull().default(0),
+  // draft → posting → posted | failed ; draft → rejected
+  status: varchar("status", { length: 12 }).notNull().default("draft"),
+  externalId: varchar("external_id", { length: 64 }),
+  error: text("error"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  postedAt: timestamp("posted_at"),
+}, (t) => [
+  index("social_posts_store_idx").on(t.storeId, t.createdAt),
+  index("social_posts_run_idx").on(t.runId),
+]);
+export type SocialPost = typeof socialPosts.$inferSelect;
+
 // One row per (store, agent kind). `autonomy` decides whether public-facing
 // actions (e.g. emailing a customer) run on their own or wait for approval.
 // Money-risk tools ALWAYS wait, whatever this says.
