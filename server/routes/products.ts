@@ -6,6 +6,7 @@
 // Mounted in registerRoutes as: app.use(productsRouter)
 
 import { Router } from "express";
+import { storeProductGate } from "../lib/store-product-gate";
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 
@@ -514,22 +515,8 @@ productsRouter.post("/api/store-products", isAuthenticated, async (req, res) => 
   const product = await storage.getProductById(parsed.data.productId);
   if (!product) return res.status(404).json({ message: "Product not found" });
 
-  const userTier = await getUserPlanTier(userId);
-  if (!PLAN_FEATURES[userTier].importProducts) {
-    return res.status(403).json({ message: "Library imports require a Growth plan or higher. Upgrade to import products from the Sellisy library." });
-  }
-
-  if (product.requiredTier && product.requiredTier !== "basic") {
-    if (!canAccessTier(userTier, product.requiredTier as PlanTier)) {
-      return res.status(403).json({ message: `This product requires a ${product.requiredTier} plan or higher. Upgrade to access it.` });
-    }
-  }
-
-  if (product.productType === "software") {
-    if (!PLAN_FEATURES[userTier].sellSoftware) {
-      return res.status(403).json({ message: "Software products require a max plan. Upgrade to sell software." });
-    }
-  }
+  const gate = storeProductGate(product, userId, await getUserPlanTier(userId));
+  if (!gate.ok) return res.status(gate.status).json({ message: gate.message });
 
   const existing = await storage.getStoreProductByStoreAndProduct(parsed.data.storeId, parsed.data.productId);
   if (existing) {
