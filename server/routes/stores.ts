@@ -51,7 +51,7 @@ storesRouter.post("/api/stores", isAuthenticated, async (req, res) => {
   const schema = z.object({
     name: z.string().min(1).max(100),
     slug: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/),
-    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad"]),
+    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad", "paper", "bento", "academy", "atelier", "zine"]),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message: "Invalid store data" });
@@ -84,7 +84,7 @@ storesRouter.patch("/api/stores/:id", isAuthenticated, async (req, res) => {
   const schema = z.object({
     name: z.string().min(1).max(100).optional(),
     slug: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/).optional(),
-    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad"]).optional(),
+    templateKey: z.enum(["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad", "paper", "bento", "academy", "atelier", "zine"]).optional(),
     tagline: z.string().max(200).optional().nullable(),
     logoUrl: z.string().max(500).optional().nullable(),
     // Hex only — this value is interpolated into raw storefront <style> blocks

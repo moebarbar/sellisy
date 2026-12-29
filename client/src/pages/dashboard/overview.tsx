@@ -329,7 +329,7 @@ function InlineStoreCreation() {
                 </div>
                 <div className="space-y-2">
                   <Label>Choose a Template</Label>
-                  <TemplateSelector value={template} onChange={setTemplate} />
+                  <TemplateSelector value={template} onChange={setTemplate} storeName={name} />
                 </div>
                 <Button
                   type="submit"

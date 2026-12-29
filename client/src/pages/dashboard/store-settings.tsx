@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { TemplateSelector } from "@/components/dashboard/template-selector";
+import { LiveStorePreview } from "@/components/dashboard/live-store-preview";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { DomainSettings } from "@/components/dashboard/domain-settings";
@@ -28,11 +29,23 @@ import { ConversionSettingsCard } from "@/components/dashboard/conversion-settin
 
 
 
+const ACCENT_SWATCHES = [
+  "#141413",
+  "#4F46E5",
+  "#0F766E",
+  "#8C6D46",
+  "#FF4D4D",
+  "#EC4899",
+  "#F59E0B",
+  "#2563EB",
+];
+
 export default function StoreSettingsPage() {
   const { activeStore, activeStoreId, storesLoading, setActiveStoreId } = useActiveStore();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [hoveredTemplate, setHoveredTemplate] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -104,6 +117,12 @@ export default function StoreSettingsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       queryClient.invalidateQueries({ queryKey: ["/api/analytics"] });
+      if (activeStore?.slug) {
+        queryClient.invalidateQueries({ queryKey: ["/api/storefront", activeStore.slug] });
+      }
+      if (slug && slug !== activeStore?.slug) {
+        queryClient.invalidateQueries({ queryKey: ["/api/storefront", slug] });
+      }
       toast({ title: "Store updated" });
     },
     onError: (err: any) => {
@@ -177,116 +196,198 @@ export default function StoreSettingsPage() {
 
       <DomainSettings />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">General</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="settings-name">Store Name</Label>
-              <Input
-                id="settings-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                data-testid="input-settings-name"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="settings-slug">URL Slug</Label>
-              <Input
-                id="settings-slug"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                data-testid="input-settings-slug"
-              />
-              <p className="text-xs text-muted-foreground">/s/{slug}</p>
-            </div>
-            <div className="space-y-2">
-              <Label>Template</Label>
-              <TemplateSelector value={templateKey} onChange={setTemplateKey} storeName={name} storeSlug={slug} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="settings-tagline">Tagline</Label>
-              <Input
-                id="settings-tagline"
-                placeholder="e.g. Premium digital assets for creators"
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
-                data-testid="input-settings-tagline"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="settings-accent">Accent Color</Label>
-              <div className="flex gap-2">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_480px] items-start">
+        <div className="space-y-6 min-w-0">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Storefront Studio — Identity &amp; Theme</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="settings-name">Store Name</Label>
+                  <Input
+                    id="settings-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    data-testid="input-settings-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="settings-slug">URL Slug</Label>
+                  <Input
+                    id="settings-slug"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                    data-testid="input-settings-slug"
+                  />
+                  <p className="text-xs text-muted-foreground">/s/{slug}</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="settings-tagline">Tagline</Label>
                 <Input
-                  id="settings-accent"
-                  type="color"
-                  value={accentColor || "#3b82f6"}
-                  onChange={(e) => setAccentColor(e.target.value)}
-                  className="w-12 p-1"
-                  data-testid="input-settings-accent-color"
-                />
-                <Input
-                  value={accentColor}
-                  onChange={(e) => setAccentColor(e.target.value)}
-                  placeholder="#3b82f6"
-                  data-testid="input-settings-accent-hex"
+                  id="settings-tagline"
+                  placeholder="e.g. Premium digital assets for creators"
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  data-testid="input-settings-tagline"
                 />
               </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Store Logo</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ImageUploadField
-                label="Logo"
-                value={logoUrl}
-                onChange={(v) => setLogoUrl(v ?? "")}
-                aspectHint="Square image, 512×512px recommended. Displayed in your storefront header and used as social sharing image."
-                previewClass="w-28 h-28"
-                testIdPrefix="logo"
-              />
+              <div className="space-y-2">
+                <Label htmlFor="settings-accent">Accent Color</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {ACCENT_SWATCHES.map((swatch) => (
+                    <button
+                      key={swatch}
+                      type="button"
+                      onClick={() => setAccentColor(swatch)}
+                      aria-label={`Use accent ${swatch}`}
+                      className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${accentColor.toLowerCase() === swatch.toLowerCase() ? "border-foreground scale-110" : "border-transparent"}`}
+                      style={{ background: swatch }}
+                    />
+                  ))}
+                  <div className="flex gap-2 ml-auto">
+                    <Input
+                      id="settings-accent"
+                      type="color"
+                      value={/^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : "#3b82f6"}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      className="w-11 p-1"
+                      data-testid="input-settings-accent-color"
+                    />
+                    <Input
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      placeholder="#3b82f6"
+                      className="w-28 font-mono text-xs"
+                      data-testid="input-settings-accent-hex"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-2 pt-2 border-t">
+                <div className="flex items-center justify-between">
+                  <Label>Template (16 Themes)</Label>
+                  <span className="text-[11px] text-muted-foreground">Hover any card to test-drive live</span>
+                </div>
+                <TemplateSelector
+                  value={templateKey}
+                  onChange={setTemplateKey}
+                  storeName={name}
+                  storeSlug={activeStore?.slug}
+                  hideBuiltInPreview
+                  onHoverTheme={setHoveredTemplate}
+                />
+              </div>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Favicon</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ImageUploadField
-                label="Favicon"
-                value={faviconUrl}
-                onChange={(v) => setFaviconUrl(v ?? "")}
-                aspectHint="Square icon, 32×32px or 64×64px. Shown in the browser tab. Falls back to your store logo if not set."
-                previewClass="w-16 h-16"
-                testIdPrefix="favicon"
-              />
-            </CardContent>
-          </Card>
+          <div className="grid gap-6 md:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Store Logo</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ImageUploadField
+                  label="Logo"
+                  value={logoUrl}
+                  onChange={(v) => setLogoUrl(v ?? "")}
+                  aspectHint="Square image, 512×512px recommended."
+                  previewClass="w-24 h-24"
+                  testIdPrefix="logo"
+                />
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Hero Banner</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ImageUploadField
-                label="Hero Banner"
-                value={heroBannerUrl}
-                onChange={(v) => setHeroBannerUrl(v ?? "")}
-                aspectHint="Wide landscape image recommended (e.g. 1600x600px). Appears behind your store title."
-                previewClass="w-full aspect-[16/6]"
-                testIdPrefix="hero-banner"
-              />
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Favicon</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ImageUploadField
+                  label="Favicon"
+                  value={faviconUrl}
+                  onChange={(v) => setFaviconUrl(v ?? "")}
+                  aspectHint="Square icon, 32×32px or 64×64px."
+                  previewClass="w-16 h-16"
+                  testIdPrefix="favicon"
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Hero Banner</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ImageUploadField
+                  label="Hero Banner"
+                  value={heroBannerUrl}
+                  onChange={(v) => setHeroBannerUrl(v ?? "")}
+                  aspectHint="Wide landscape image (e.g. 1600x600px)."
+                  previewClass="w-full aspect-[16/6]"
+                  testIdPrefix="hero-banner"
+                />
+              </CardContent>
+            </Card>
+          </div>
         </div>
+
+        {activeStore && (
+          <div className="xl:sticky xl:top-6 space-y-3" data-testid="studio-live-preview-pane">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold flex items-center gap-2 truncate">
+                  Live Studio Preview
+                  {hasChanges && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                      Unsaved
+                    </span>
+                  )}
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  Theme: <span className="font-medium text-foreground capitalize">{hoveredTemplate || templateKey}</span>
+                  {hoveredTemplate && hoveredTemplate !== templateKey && <span className="text-primary"> · hovering</span>}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {hasChanges && (
+                  <Button
+                    size="sm"
+                    className="h-7 text-xs px-3"
+                    disabled={!name.trim() || !slug.trim() || updateMutation.isPending}
+                    onClick={() => updateMutation.mutate()}
+                  >
+                    {updateMutation.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                    Save
+                  </Button>
+                )}
+                <Button asChild variant="outline" size="sm" className="h-7 text-xs px-2.5 gap-1">
+                  <a href={`/s/${activeStore.slug}`} target="_blank" rel="noopener noreferrer">
+                    Live <ExternalLink className="h-3 w-3" />
+                  </a>
+                </Button>
+              </div>
+            </div>
+            <LiveStorePreview
+              slug={activeStore.slug}
+              themeKey={hoveredTemplate || templateKey}
+              height={640}
+              overrides={{
+                name: name || activeStore.name,
+                tagline: tagline || null,
+                accentColor: /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : activeStore.accentColor,
+                logoUrl: logoUrl || null,
+                heroBannerUrl: heroBannerUrl || null,
+                announcementText: announcementText || null,
+                announcementLink: announcementLink || null,
+                footerText: footerText || null,
+              }}
+            />
+          </div>
+        )}
       </div>
 
       <Card>

@@ -9,11 +9,15 @@ import { Loader2, LayoutList, ArrowUp, ArrowDown } from "lucide-react";
 
 export const DEFAULT_SECTION_ORDER = [
   "hero",
-  "about",
+  "stats",
+  "sublevels",
   "products",
+  "memberships",
+  "bundles",
+  "booking",
+  "about",
   "testimonials",
   "reviews",
-  "bundles",
   "faq",
   "newsletter",
   "blog",
@@ -21,11 +25,15 @@ export const DEFAULT_SECTION_ORDER = [
 
 const SECTION_LABELS: Record<string, string> = {
   hero: "Hero Banner",
-  about: "About / Story",
+  stats: "Social Proof Stats",
+  sublevels: "Interactive Sublevels",
   products: "Products Grid",
+  memberships: "Membership Tiers",
+  bundles: "Bundles",
+  booking: "1:1 Booking / Coaching",
+  about: "About / Story",
   testimonials: "Testimonials",
   reviews: "Customer Reviews",
-  bundles: "Bundles",
   faq: "FAQ",
   newsletter: "Newsletter Signup",
   blog: "Blog Posts",
@@ -61,6 +69,9 @@ export function SectionOrderSettingsCard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
+      if (activeStore?.slug) {
+        queryClient.invalidateQueries({ queryKey: ["/api/storefront", activeStore.slug] });
+      }
       toast({ title: "Section layout saved" });
     },
     onError: (err: any) => {

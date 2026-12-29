@@ -13,7 +13,7 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { getStoreBasePath } from "@/lib/utils";
 import { FeaturedProducts } from "./featured-products";
 import type { Store, Product, Bundle, BlogPost, StoreTestimonial, StoreFaq, StoreReview } from "@shared/schema";
-import type { StorefrontTheme, ThemeMode } from "./theme-types";
+import type { StorefrontSublevel, StorefrontTheme, ThemeMode } from "./theme-types";
 import { AboutSection } from "./sections/about-section";
 import { TestimonialsSection } from "./sections/testimonials-section";
 import { FaqSection } from "./sections/faq-section";
@@ -23,6 +23,10 @@ import { useAgeGate } from "@/components/age-gate";
 import { HeroSection } from "./sections/hero-section";
 import { BundlesSection } from "./sections/bundles-section";
 import { BlogSection } from "./sections/blog-section";
+import { StatsStripSection } from "./sections/stats-strip-section";
+import { SublevelsSection } from "./sections/sublevels-section";
+import { MembershipsSection } from "./sections/memberships-section";
+import { BookingSection } from "./sections/booking-section";
 
 type StorefrontProduct = Product & {
   isLeadMagnet?: boolean;
@@ -49,9 +53,27 @@ interface BaseTemplateProps {
   faqs?: StoreFaq[];
   reviews?: StoreReview[];
   subscriberCount?: number;
+  sublevels?: StorefrontSublevel[];
+  isPreview?: boolean;
 }
 
-function BaseTemplateInner({ store, products, bundles, theme, testimonials = [], faqs = [], reviews = [], subscriberCount = 0 }: BaseTemplateProps) {
+const DEFAULT_BASE_SECTION_ORDER = [
+  "hero",
+  "stats",
+  "sublevels",
+  "products",
+  "memberships",
+  "bundles",
+  "booking",
+  "about",
+  "testimonials",
+  "reviews",
+  "faq",
+  "newsletter",
+  "blog",
+];
+
+function BaseTemplateInner({ store, products, bundles, theme, testimonials = [], faqs = [], reviews = [], subscriberCount = 0, sublevels = [], isPreview = false }: BaseTemplateProps) {
   const { addItem, openCart, items: cartItems } = useCart();
   const basePath = useMemo(() => getStoreBasePath(store.slug), [store.slug]);
 
@@ -77,12 +99,16 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
   const sectionOrder = useMemo(() => {
     try {
       if (store.sectionOrder) {
-        return JSON.parse(store.sectionOrder) as string[];
+        const parsed = JSON.parse(store.sectionOrder) as string[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const missing = DEFAULT_BASE_SECTION_ORDER.filter((s) => !parsed.includes(s));
+          return [...parsed, ...missing];
+        }
       }
     } catch (e) {
       // ignore
     }
-    return ["hero", "about", "products", "testimonials", "reviews", "bundles", "faq", "newsletter", "blog"];
+    return DEFAULT_BASE_SECTION_ORDER;
   }, [store.sectionOrder]);
 
   const [mode, setMode] = useState<ThemeMode>(() => {
@@ -327,7 +353,9 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
 
       {sectionOrder.map((sectionId) => {
         switch (sectionId) {
-          case "hero": return <HeroSection key="hero" store={store} c={c} theme={theme} isDark={isDark} />;
+          case "hero": return <HeroSection key="hero" store={store} c={c} theme={theme} isDark={isDark} productCount={products.length} sublevelCount={sublevels.length} />;
+          case "stats": return <StatsStripSection key="stats" store={store} productCount={products.length} sublevels={sublevels} reviews={reviews || []} subscriberCount={subscriberCount} c={c} theme={theme} />;
+          case "sublevels": return <SublevelsSection key="sublevels" sublevels={sublevels} c={c} theme={theme} />;
           case "products": return (
             <div key="products" id="products" className="sf-section-products relative z-10" style={{ scrollMarginTop: 80 }}>
               {categories.length > 1 && (
@@ -662,7 +690,9 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
               </main>
             </div>
           );
+          case "memberships": return <MembershipsSection key="memberships" products={products} c={c} theme={theme} basePath={basePath} />;
           case "bundles": return <BundlesSection key="bundles" store={store} bundles={bundles} c={c} theme={theme} isDark={isDark} basePath={basePath} onPrefetchBundle={prefetchBundle} />;
+          case "booking": return <BookingSection key="booking" store={store} products={products} c={c} theme={theme} basePath={basePath} />;
           case "blog": return <BlogSection key="blog" posts={blogPosts} c={c} theme={theme} basePath={basePath} />;
           case "about": return <AboutSection key="about" store={store} c={c} theme={theme} />;
           case "testimonials": return <TestimonialsSection key="testimonials" store={store} testimonials={testimonials || []} c={c} theme={theme} />;
@@ -673,7 +703,7 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
         }
       })}
 
-      <footer data-testid="footer-storefront" className="relative z-10" style={{ borderTop: `1px solid ${c.headerBorder}` }}>
+      <footer data-testid="footer-storefront" className={`relative z-10 ${!isPreview && products.length > 0 ? "pb-20 md:pb-0" : ""}`} style={{ borderTop: `1px solid ${c.headerBorder}` }}>
         <div className={`mx-auto ${theme.layout.maxWidth} px-6 py-16`}>
           <div className="grid gap-12 md:grid-cols-3">
             <div className="md:col-span-2">
@@ -808,6 +838,65 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
           }}
         />
       )}
+
+      {!isPreview && products.length > 0 && (() => {
+        const paidPrices = products.filter((p) => p.priceCents > 0).map((p) => p.priceCents);
+        const minPriceCents = paidPrices.length > 0 ? Math.min(...paidPrices) : 0;
+        const cartTotalCents = cartItems.reduce((sum, i) => sum + i.priceCents, 0);
+        return (
+          <div
+            className="md:hidden fixed bottom-0 inset-x-0 z-40 px-4 py-3 flex items-center justify-between gap-3"
+            style={{
+              background: isDark ? `${c.bg}ee` : `${c.bg}f2`,
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
+              borderTop: `1px solid ${c.cardBorder}`,
+              boxShadow: `0 -6px 24px ${c.shadow}`,
+            }}
+            data-testid="bar-mobile-checkout"
+          >
+            {cartItems.length > 0 ? (
+              <>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium" style={{ color: c.textSecondary }}>
+                    {cartItems.length} item{cartItems.length === 1 ? "" : "s"} in cart
+                  </p>
+                  <p className="text-base font-bold leading-tight" style={{ color: c.price, fontFamily: theme.typography.headingFamily }}>
+                    ${(cartTotalCents / 100).toFixed(2)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCart}
+                  className={`${theme.effects.buyBtnClass} shrink-0 px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2`}
+                  style={{ borderRadius: theme.layout.buttonBorderRadius }}
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  View Cart
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium truncate" style={{ color: c.textSecondary }}>
+                    {store.name}
+                  </p>
+                  <p className="text-sm font-bold leading-tight" style={{ color: c.text, fontFamily: theme.typography.headingFamily }}>
+                    {minPriceCents > 0 ? `From $${(minPriceCents / 100).toFixed(minPriceCents % 100 === 0 ? 0 : 2)}` : "Free & Paid"}
+                  </p>
+                </div>
+                <a
+                  href="#products"
+                  className={`${theme.effects.buyBtnClass} shrink-0 px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-1.5`}
+                  style={{ borderRadius: theme.layout.buttonBorderRadius }}
+                >
+                  Browse <ArrowRight className="h-4 w-4" />
+                </a>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       <CartDrawer
         c={c}

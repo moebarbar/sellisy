@@ -19,6 +19,16 @@ const templateLabels: Record<string, string> = {
   aurora: "Aurora",
   ember: "Ember",
   frost: "Frost",
+  launch: "Launch",
+  sublevel: "Sublevel",
+  bio: "Bio",
+  catalog: "Catalog",
+  launchpad: "Launchpad",
+  paper: "Paper",
+  bento: "Bento",
+  academy: "Academy",
+  atelier: "Atelier",
+  zine: "Zine",
 };
 
 const templateColors: Record<string, string> = {
@@ -29,6 +39,16 @@ const templateColors: Record<string, string> = {
   aurora: "#a855f7",
   ember: "#FF6B35",
   frost: "#38bdf8",
+  launch: "#3b82f6",
+  sublevel: "#F5E642",
+  bio: "#ec4899",
+  catalog: "#2563eb",
+  launchpad: "#10b981",
+  paper: "#141413",
+  bento: "#4F46E5",
+  academy: "#0F766E",
+  atelier: "#8C6D46",
+  zine: "#FF4D4D",
 };
 
 export function StoresSection() {

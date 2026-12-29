@@ -5,8 +5,8 @@ import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integra
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { storage } from "./storage";
 import { db } from "./db";
-import { orders, orderItems, coupons, customers, products, storeProducts, marketingStrategies, storeStrategyProgress, stores, PLAN_FEATURES, type PlanTier } from "@shared/schema";
-import { eq, and, sql, isNull } from "drizzle-orm";
+import { orders, orderItems, coupons, customers, products, storeProducts, marketingStrategies, storeStrategyProgress, stores, sublevels, sublevelProgress, agents, PLAN_FEATURES, type PlanTier } from "@shared/schema";
+import { eq, and, sql, isNull, desc, inArray } from "drizzle-orm";
 import { createCustomHostname, getCustomHostname, deleteCustomHostname, createWorkerRoute, deleteWorkerRoute, isCloudflareConfigured } from "./cloudflareClient";
 import { seedDatabase, seedMarketingIfNeeded, seedAdminUser } from "./seed";
 import { z } from "zod";
@@ -973,14 +973,40 @@ ${urls}</urlset>`;
     const store = await storage.getStoreBySlug(req.params.slug as string);
     if (!store) return res.status(404).json({ message: "Store not found" });
 
-    const [storeProductRows, publishedBundles, testimonials, faqs, reviews, subscriberCount] = await Promise.all([
+    const [storeProductRows, publishedBundles, testimonials, faqs, reviews, subscriberCount, publishedSublevels, supportAgentRows] = await Promise.all([
       storage.getStoreProducts(store.id),
       storage.getPublishedBundlesByStore(store.id),
       storage.getTestimonialsByStore(store.id),
       storage.getFaqsByStore(store.id),
       store.reviewsEnabled ? storage.getReviewsByStore(store.id) : Promise.resolve([]),
       store.newsletterEnabled && store.showSubscriberCount ? storage.getNewsletterSubscriberCount(store.id) : Promise.resolve(0),
+      db.select().from(sublevels)
+        .where(and(eq(sublevels.storeId, store.id), eq(sublevels.status, "published"), isNull(sublevels.deletedAt)))
+        .orderBy(desc(sublevels.createdAt))
+        .catch(() => []),
+      db.select({ id: agents.id }).from(agents)
+        .where(and(eq(agents.storeId, store.id), eq(agents.kind, "support"), eq(agents.enabled, true)))
+        .limit(1)
+        .catch(() => []),
     ]);
+
+    const sublevelIds = publishedSublevels.map((r) => r.id);
+    const sublevelPlayerRows = sublevelIds.length === 0 ? [] : await db
+      .select({ sublevelId: sublevelProgress.sublevelId, n: sql<number>`count(*)::int` })
+      .from(sublevelProgress)
+      .where(inArray(sublevelProgress.sublevelId, sublevelIds))
+      .groupBy(sublevelProgress.sublevelId)
+      .catch(() => []);
+    const storefrontSublevels = publishedSublevels.map((r) => ({
+      id: r.id,
+      title: r.title,
+      description: r.description,
+      levelCount: r.spec.levels.length,
+      hasLab: r.spec.levels.some((l) => l.blocks.some((b) => b.type === "lab")),
+      hasPlayground: r.spec.levels.some((l) => l.blocks.some((b) => b.type === "playground")),
+      playerCount: sublevelPlayerRows.find((p) => p.sublevelId === r.id)?.n ?? 0,
+    }));
+    const supportEnabled = supportAgentRows.length > 0;
     const publishedRows = storeProductRows.filter((sp) => sp.isPublished);
     const productsWithMeta = publishedRows.map((sp) => sanitizeProductForStorefront({
       ...sp.product,
@@ -1004,7 +1030,17 @@ ${urls}</urlset>`;
       ...b,
       products: allBundleItems[i].map((item) => sanitizeProductForStorefront(item.product)),
     }));
-    res.json({ store: sanitizeStore(store), products: productsWithMeta, bundles: bundlesWithProducts, testimonials, faqs, reviews, subscriberCount });
+    res.json({
+      store: sanitizeStore(store),
+      products: productsWithMeta,
+      bundles: bundlesWithProducts,
+      testimonials,
+      faqs,
+      reviews,
+      subscriberCount,
+      sublevels: storefrontSublevels,
+      supportEnabled,
+    });
   });
 
   app.post("/api/storefront/:slug/subscribe", async (req, res) => {

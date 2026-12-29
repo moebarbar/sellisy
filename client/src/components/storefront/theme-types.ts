@@ -47,8 +47,18 @@ export interface ThemeLayout {
    *  (default), "aspect-[3/4]" (portrait/editorial), "aspect-video" (cinematic). */
   imageAspect?: string;
   /** Hero composition. "centered" (default) | "editorial" (left-aligned, larger)
-   *  | "minimal" (compact, understated). */
-  heroStyle?: "centered" | "editorial" | "minimal";
+   *  | "minimal" (compact, understated) | "bento" (12-col tile hero) | "split" (2-col showcase). */
+  heroStyle?: "centered" | "editorial" | "minimal" | "bento" | "split";
+}
+
+export interface StorefrontSublevel {
+  id: string;
+  title: string;
+  description: string;
+  levelCount: number;
+  hasLab: boolean;
+  hasPlayground: boolean;
+  playerCount: number;
 }
 
 export interface ThemeEffects {

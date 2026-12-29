@@ -3,10 +3,9 @@ import { ReportCopyrightLink } from "@/components/report-copyright-link";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NeonTemplate } from "@/components/storefront/neon-template";
-import { SilkTemplate } from "@/components/storefront/silk-template";
 import { BaseTemplate } from "@/components/storefront/base-template";
 import { getTheme } from "@/components/storefront/themes";
+import type { StorefrontSublevel } from "@/components/storefront/theme-types";
 import { ContactStore } from "@/components/storefront/contact-store";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { trackEvent } from "@/lib/tracking";
@@ -25,9 +24,9 @@ type StorefrontData = {
   faqs?: StoreFaq[];
   reviews?: StoreReview[];
   subscriberCount?: number;
+  sublevels?: StorefrontSublevel[];
+  supportEnabled?: boolean;
 };
-
-const legacyTemplates = ["neon", "silk"];
 
 export default function StorefrontPage({ params: propParams }: { params?: { slug: string } } = {}) {
   const routeParams = useParams<{ slug: string }>();
@@ -96,24 +95,28 @@ export default function StorefrontPage({ params: propParams }: { params?: { slug
   }
 
   const templateKey = data.store.templateKey;
-  const theme = getTheme(templateKey);
-
-  let template: JSX.Element;
-  if (legacyTemplates.includes(templateKey)) {
-    template = templateKey === "silk"
-      ? <SilkTemplate store={data.store} products={data.products} bundles={data.bundles || []} />
-      : <NeonTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
-  } else if (theme) {
-    template = <BaseTemplate store={data.store} products={data.products} bundles={data.bundles || []} theme={theme} testimonials={data.testimonials} faqs={data.faqs} reviews={data.reviews} subscriberCount={data.subscriberCount ?? 0} />;
-  } else {
-    template = <NeonTemplate store={data.store} products={data.products} bundles={data.bundles || []} />;
-  }
+  const theme = getTheme(templateKey) || getTheme("neon")!;
 
   return (
     <>
-      {template}
+      <BaseTemplate
+        store={data.store}
+        products={data.products}
+        bundles={data.bundles || []}
+        theme={theme}
+        testimonials={data.testimonials}
+        faqs={data.faqs}
+        reviews={data.reviews}
+        subscriberCount={data.subscriberCount ?? 0}
+        sublevels={data.sublevels || []}
+      />
       <ReportCopyrightLink />
-      <ContactStore slug={data.store.slug} storeName={data.store.name} accent={data.store.accentColor} />
+      <ContactStore
+        slug={data.store.slug}
+        storeName={data.store.name}
+        accent={data.store.accentColor}
+        supportEnabled={!!data.supportEnabled}
+      />
     </>
   );
 }

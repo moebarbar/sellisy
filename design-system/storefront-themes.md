@@ -1,6 +1,6 @@
 # Storefront themes
 
-Tenant storefronts share a **single base template** ([base-template.tsx](../client/src/components/storefront/base-template.tsx)) and pick one of seven visual themes. Themes are configured via a `StorefrontTheme` object — never via CSS classes — so two stores on the same page (e.g. embed widgets) never collide.
+Tenant storefronts share a **single base template** ([base-template.tsx](../client/src/components/storefront/base-template.tsx)) and pick one of **16 visual themes**. All themes — including `neon` and `silk` — render through `BaseTemplate`, so every section works consistently everywhere. Themes are configured via a `StorefrontTheme` object — never via app-shell CSS tokens — so two stores on the same page (e.g. embed widgets, live studio previews) never collide.
 
 ## The contract
 
@@ -71,6 +71,8 @@ export interface StorefrontTheme {
   categoryBorderRadius:  string;
   productLayout:         "grid" | "list";
   gridColumns:           string;            // CSS grid-template-columns
+  imageAspect?:          string;            // e.g. "aspect-square", "aspect-video", "aspect-[3/4]"
+  heroStyle?:            "centered" | "editorial" | "minimal" | "bento" | "split";
 }
 ```
 
@@ -101,6 +103,28 @@ Located in [client/src/components/storefront/themes/](../client/src/components/s
 | **Frost** | `frost-theme.tsx` | Cool light mode, glassy translucent panels |
 | **Midnight** | `midnight-theme.tsx` | Deep navy/indigo, restrained, premium feel |
 | **Launch** | `launch-theme.tsx` | Pre-launch / coming-soon styling |
+| **Sublevel** | `sublevel-theme.tsx` | Neon-noir underground, halftone comic energy |
+| **Bio** | `bio-theme.tsx` | Mobile-first link-in-bio single-column shop |
+| **Catalog** | `catalog-theme.tsx` | Dense grid for large digital libraries |
+| **Launchpad** | `launchpad-theme.tsx` | Focused single-product sales page |
+| **Paper** | `paper-theme.tsx` | Sellisy DNA v2.0 archival paper, dot grid, ink borders |
+| **Bento** | `bento-theme.tsx` | Modern Creator OS with 12-col bento hero tiles |
+| **Academy** | `academy-theme.tsx` | Split hero, 16:9 frames for courses & interactive Sublevels |
+| **Atelier** | `atelier-theme.tsx` | Luxury serif lookbook with 3:4 portrait frames |
+| **Zine** | `zine-theme.tsx` | Neo-brutalist indie zine with 2px ink borders & offset shadows |
+
+## Storefront sections
+
+Rendered in configurable order via `store.sectionOrder` inside `BaseTemplate`:
+
+- `hero` (`centered` / `editorial` / `minimal` / `bento` / `split`)
+- `stats` (Social proof strip computed from real store data)
+- `sublevels` (Interactive Sublevels with level counts, Lab/Playground pills, and `/play/:id` links)
+- `products` (Filterable/sortable catalog grid or list)
+- `memberships` (Recurring `billingInterval` products grouped into tier cards)
+- `bundles` (Bundle deals with explicit `$` and `%` savings math)
+- `booking` (1:1 coaching & calendar booking block)
+- `about`, `testimonials`, `reviews`, `faq`, `newsletter`, `blog`
 
 All themes register via [client/src/components/storefront/themes/index.ts](../client/src/components/storefront/themes/index.ts).
 

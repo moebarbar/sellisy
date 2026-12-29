@@ -497,7 +497,7 @@ export function AppSidebar() {
 export function CreateStoreDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
-  const [template, setTemplate] = useState("neon");
+  const [template, setTemplate] = useState("paper");
   const [slugError, setSlugError] = useState<string | null>(null);
   const { toast } = useToast();
   const { setActiveStoreId } = useActiveStore();
@@ -516,7 +516,7 @@ export function CreateStoreDialog({ open, onClose }: { open: boolean; onClose: (
       }
       setName("");
       setSlug("");
-      setTemplate("neon");
+      setTemplate("paper");
       setSlugError(null);
       onClose();
     },
@@ -537,7 +537,7 @@ export function CreateStoreDialog({ open, onClose }: { open: boolean; onClose: (
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create New Store</DialogTitle>
           <DialogDescription>Describe it and let AI build it, or set it up yourself.</DialogDescription>
@@ -593,7 +593,7 @@ export function CreateStoreDialog({ open, onClose }: { open: boolean; onClose: (
               </div>
               <div className="space-y-2">
                 <Label>Template</Label>
-                <TemplateSelector value={template} onChange={setTemplate} />
+                <TemplateSelector value={template} onChange={setTemplate} storeName={name} />
               </div>
               <Button
                 type="submit"

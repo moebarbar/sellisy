@@ -57,7 +57,7 @@ export class LaunchValidationError extends Error {
 
 // Must match the templateKey enum on POST /api/stores and the
 // template-selector UI.
-export const VALID_TEMPLATES = ["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad"] as const;
+export const VALID_TEMPLATES = ["neon", "silk", "aurora", "ember", "frost", "midnight", "launch", "sublevel", "bio", "catalog", "launchpad", "paper", "bento", "academy", "atelier", "zine"] as const;
 
 const TEMPLATE_VIBES: Record<string, string> = {
   neon: "bold, electric, high-energy — fits gaming, fitness, hype-driven niches",
@@ -71,6 +71,11 @@ const TEMPLATE_VIBES: Record<string, string> = {
   bio: "link-in-bio single-column feel — fits creators, personal brands, small catalogs",
   catalog: "grid-first storefront for many products — fits large template/asset libraries",
   launchpad: "single-product launch page with big hero — fits one flagship course or product",
+  paper: "warm archival paper editorial with bold ink rules and dot grid — fits writers, researchers, strategy guides, flagship creator brands",
+  bento: "clean modular bento-grid creator OS layout — fits Notion systems, UI kits, toolkits, digital builders",
+  academy: "structured school & curriculum layout with split hero and 16:9 thumbnails — fits courses, cohorts, workshops, interactive Sublevels",
+  atelier: "luxury lookbook gallery with serif display type and 3:4 portrait frames — fits fashion, photography, art prints, editorial design",
+  zine: "neo-brutalist indie zine with thick ink borders and offset shadows — fits indie makers, comics, music, creative drops",
 };
 
 // ── Pure: catalog condensation ────────────────────────────────────────

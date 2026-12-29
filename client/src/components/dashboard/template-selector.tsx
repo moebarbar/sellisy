@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Zap, Gem, Eye, ShoppingBag, Package, Star, X, Sunrise, Flame, Snowflake, Moon, Rocket, Sparkles } from "lucide-react";
+import { Check, Zap, Gem, Eye, ShoppingBag, Star, X, Sunrise, Flame, Snowflake, Moon, Rocket, Sparkles, BookOpen, LayoutGrid, GraduationCap, Newspaper, ChevronLeft, ChevronRight, Monitor, Smartphone, Maximize2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Button } from "@/components/ui/button";
@@ -274,299 +274,270 @@ const TEMPLATES: TemplateOption[] = [
       tagText: "#10b981",
     },
   },
+  {
+    key: "paper",
+    name: "Paper",
+    subtitle: "Editorial · Sellisy DNA",
+    icon: BookOpen,
+    preview: {
+      bg: "#F7F5EE",
+      accent: "#141413",
+      accentLight: "#F5D800",
+      cardBg: "#FFFFFF",
+      cardBorder: "rgba(20,20,19,0.2)",
+      textColor: "#141413",
+      textMuted: "rgba(20,20,19,0.58)",
+      heroBg: "radial-gradient(circle, rgba(20,20,19,0.08) 1px, transparent 1px) 0 0 / 16px 16px, #F7F5EE",
+      headerBg: "rgba(247,245,238,0.95)",
+      headerBorder: "rgba(20,20,19,0.12)",
+      buttonBg: "#141413",
+      buttonText: "#F7F5EE",
+      tagBg: "rgba(245,216,0,0.35)",
+      tagText: "#141413",
+    },
+  },
+  {
+    key: "bento",
+    name: "Bento",
+    subtitle: "Modular · Creator OS",
+    icon: LayoutGrid,
+    preview: {
+      bg: "#F4F5F7",
+      accent: "#4F46E5",
+      accentLight: "#818CF8",
+      cardBg: "#FFFFFF",
+      cardBorder: "rgba(15,17,23,0.09)",
+      textColor: "#0F1117",
+      textMuted: "rgba(15,17,23,0.55)",
+      heroBg: "linear-gradient(135deg, #EEF2FF 0%, #F4F5F7 100%)",
+      headerBg: "rgba(244,245,247,0.95)",
+      headerBorder: "rgba(15,17,23,0.08)",
+      buttonBg: "#4F46E5",
+      buttonText: "#FFFFFF",
+      tagBg: "rgba(79,70,229,0.1)",
+      tagText: "#4F46E5",
+    },
+  },
+  {
+    key: "academy",
+    name: "Academy",
+    subtitle: "Courses & Sublevels",
+    icon: GraduationCap,
+    preview: {
+      bg: "#FAF9F5",
+      accent: "#0F766E",
+      accentLight: "#2DD4BF",
+      cardBg: "#FFFFFF",
+      cardBorder: "rgba(24,24,27,0.1)",
+      textColor: "#18181B",
+      textMuted: "rgba(24,24,27,0.56)",
+      heroBg: "linear-gradient(135deg, #F0FDFA 0%, #FAF9F5 100%)",
+      headerBg: "rgba(250,249,245,0.95)",
+      headerBorder: "rgba(24,24,27,0.08)",
+      buttonBg: "#0F766E",
+      buttonText: "#FFFFFF",
+      tagBg: "rgba(15,118,110,0.1)",
+      tagText: "#0F766E",
+    },
+  },
+  {
+    key: "atelier",
+    name: "Atelier",
+    subtitle: "Luxury · 3:4 Lookbook",
+    icon: Gem,
+    preview: {
+      bg: "#FCFBF9",
+      accent: "#8C6D46",
+      accentLight: "#D4AF7A",
+      cardBg: "#FFFFFF",
+      cardBorder: "rgba(23,22,20,0.12)",
+      textColor: "#171614",
+      textMuted: "rgba(23,22,20,0.55)",
+      heroBg: "linear-gradient(180deg, #F4F1EC 0%, #FCFBF9 100%)",
+      headerBg: "rgba(252,251,249,0.95)",
+      headerBorder: "rgba(23,22,20,0.1)",
+      buttonBg: "#8C6D46",
+      buttonText: "#FCFBF9",
+      tagBg: "rgba(140,109,70,0.1)",
+      tagText: "#8C6D46",
+    },
+  },
+  {
+    key: "zine",
+    name: "Zine",
+    subtitle: "Neo-Brutalist · Indie",
+    icon: Newspaper,
+    preview: {
+      bg: "#FFFDF5",
+      accent: "#FF4D4D",
+      accentLight: "#FFE600",
+      cardBg: "#FFFFFF",
+      cardBorder: "#111111",
+      textColor: "#111111",
+      textMuted: "rgba(17,17,17,0.65)",
+      heroBg: "#FFFDF5",
+      headerBg: "#FFFDF5",
+      headerBorder: "#111111",
+      buttonBg: "#FF4D4D",
+      buttonText: "#FFFFFF",
+      tagBg: "#FFE600",
+      tagText: "#111111",
+    },
+  },
 ];
 
 function MiniStorefront({ t, storeName }: { t: TemplateOption; storeName?: string }) {
   const p = t.preview;
   const name = storeName || "Your Store";
+  const isBento = t.key === "bento";
+  const isSplit = t.key === "academy";
+  const isBio = t.key === "bio";
+  const isZine = t.key === "zine";
+  const isAtelier = t.key === "atelier";
+  const isPaper = t.key === "paper";
+  const cardBorder = isZine ? "1.5px solid #111111" : `1px solid ${p.cardBorder}`;
+  const cardShadow = isZine ? "2px 2px 0 #111111" : "none";
+
   return (
     <div
-      className="w-full rounded-md overflow-hidden select-none pointer-events-none"
-      style={{ background: p.bg, aspectRatio: "16/10" }}
+      className="w-full overflow-hidden select-none pointer-events-none"
+      style={{
+        background: p.bg,
+        aspectRatio: "16/10",
+        backgroundImage: isPaper
+          ? "radial-gradient(rgba(20,20,19,0.08) 0.75px, transparent 0.75px)"
+          : undefined,
+        backgroundSize: isPaper ? "8px 8px" : undefined,
+      }}
     >
       <div
         className="flex items-center justify-between px-2.5 py-1.5"
-        style={{ borderBottom: `1px solid ${p.cardBorder}` }}
+        style={{ background: p.headerBg, borderBottom: `1px solid ${p.headerBorder}` }}
       >
-        <span className="text-[8px] font-bold truncate" style={{ color: p.textColor }}>
+        <span
+          className="text-[8px] font-bold truncate"
+          style={{
+            color: p.textColor,
+            fontFamily: isAtelier ? "Georgia, serif" : undefined,
+            letterSpacing: isAtelier ? "0.08em" : undefined,
+          }}
+        >
           {name}
         </span>
         <div className="flex gap-1">
-          <div className="w-1.5 h-1.5 rounded-full" style={{ background: p.textMuted }} />
+          <div className="w-1.5 h-1.5 rounded-full" style={{ background: p.accent }} />
           <div className="w-1.5 h-1.5 rounded-full" style={{ background: p.textMuted }} />
         </div>
       </div>
 
-      <div className="px-2.5 py-2">
-        <div
-          className="w-full rounded-sm mb-2 flex items-center justify-center"
-          style={{
-            background: `linear-gradient(135deg, ${p.accent}30, ${p.accent}10)`,
-            height: "28px",
-          }}
-        >
-          <span className="text-[7px] font-semibold" style={{ color: p.accent }}>
-            Premium Digital Products
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5">
-          {[1, 2, 3].map((i) => (
+      <div className="px-2.5 py-2 space-y-1.5">
+        {isBento ? (
+          <div className="grid grid-cols-3 gap-1">
             <div
-              key={i}
-              className="rounded-sm overflow-hidden"
-              style={{
-                background: p.cardBg,
-                border: `1px solid ${p.cardBorder}`,
-              }}
+              className="col-span-2 rounded-sm p-1.5 flex flex-col justify-between"
+              style={{ background: p.cardBg, border: cardBorder, height: "28px" }}
             >
-              <div
-                className="w-full"
-                style={{
-                  height: "18px",
-                  background: `linear-gradient(${135 + i * 20}deg, ${p.accent}${i === 1 ? "25" : "15"}, ${p.accent}08)`,
-                }}
-              />
-              <div className="px-1 py-1">
-                <div
-                  className="h-[3px] rounded-full mb-0.5"
-                  style={{ background: p.textMuted, width: `${60 + i * 10}%` }}
-                />
-                <div
-                  className="h-[3px] rounded-full"
-                  style={{ background: p.accent, width: "40%" }}
-                />
-              </div>
+              <div className="h-[3px] rounded-full w-3/4" style={{ background: p.textColor }} />
+              <div className="h-[3px] rounded-full w-1/2" style={{ background: p.accent }} />
             </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const SAMPLE_PRODUCTS = [
-  { title: "Pro Design Kit", price: "$49", tag: "Design" },
-  { title: "SEO Masterclass", price: "$29", tag: "Course" },
-  { title: "Analytics Dashboard", price: "$79", tag: "Software" },
-  { title: "Email Templates", price: "$19", tag: "Templates" },
-  { title: "Photo Presets Pack", price: "$39", tag: "Graphics" },
-  { title: "Business Plan Bundle", price: "$59", tag: "Bundle" },
-];
-
-function FullPreview({ t, storeName }: { t: TemplateOption; storeName?: string }) {
-  const p = t.preview;
-  const name = storeName || "Your Store";
-
-  return (
-    <div
-      className="w-full rounded-md overflow-hidden select-none"
-      style={{ background: p.bg }}
-    >
-      <div
-        className="flex items-center justify-between px-5 py-3"
-        style={{
-          background: p.headerBg,
-          borderBottom: `1px solid ${p.headerBorder}`,
-          backdropFilter: "blur(12px)",
-        }}
-      >
-        <div className="flex items-center gap-2">
-          <ShoppingBag className="h-4 w-4" style={{ color: p.accent }} />
-          <span className="text-sm font-bold" style={{ color: p.textColor }}>
-            {name}
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs" style={{ color: p.textMuted }}>Products</span>
-          <span className="text-xs" style={{ color: p.textMuted }}>Bundles</span>
-          <div
-            className="w-7 h-7 rounded-full flex items-center justify-center"
-            style={{ background: `${p.accent}15`, border: `1px solid ${p.accent}25` }}
-          >
-            <Package className="h-3 w-3" style={{ color: p.accent }} />
+            <div className="flex flex-col gap-1">
+              <div className="flex-1 rounded-sm" style={{ background: `${p.accent}22`, border: cardBorder }} />
+              <div className="flex-1 rounded-sm" style={{ background: p.cardBg, border: cardBorder }} />
+            </div>
           </div>
-        </div>
-      </div>
-
-      <div
-        className="px-5 py-8 text-center relative overflow-hidden"
-        style={{ background: p.heroBg }}
-      >
-        {t.key === "neon" && (
-          <>
+        ) : isSplit ? (
+          <div className="grid grid-cols-5 gap-1 items-center">
+            <div className="col-span-3 space-y-1">
+              <div className="h-[4px] rounded-full w-4/5" style={{ background: p.textColor }} />
+              <div className="h-[2.5px] rounded-full w-3/5" style={{ background: p.textMuted }} />
+              <div className="h-[5px] rounded-sm w-8" style={{ background: p.accent }} />
+            </div>
             <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                backgroundImage: `linear-gradient(rgba(96,165,250,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.04) 1px, transparent 1px)`,
-                backgroundSize: "40px 40px",
-              }}
+              className="col-span-2 rounded-sm"
+              style={{ background: `linear-gradient(135deg, ${p.accent}35, ${p.accent}10)`, border: cardBorder, height: "26px" }}
             />
-            <div
-              className="absolute top-[-60px] left-1/2 -translate-x-1/2 w-[300px] h-[200px] rounded-full pointer-events-none"
-              style={{ background: "radial-gradient(circle, rgba(59,130,246,0.12) 0%, transparent 70%)" }}
-            />
-          </>
-        )}
-        {t.key === "silk" && (
-          <div
-            className="absolute top-0 left-0 right-0 h-1"
-            style={{ background: `linear-gradient(90deg, transparent, ${p.accent}40, transparent)` }}
-          />
-        )}
-        {t.key === "aurora" && (
-          <>
-            <div
-              className="absolute top-[-80px] left-1/2 -translate-x-1/2 w-[400px] h-[200px] rounded-full pointer-events-none"
-              style={{ background: "radial-gradient(ellipse, rgba(45,212,191,0.12) 0%, rgba(139,92,246,0.06) 50%, transparent 70%)" }}
-            />
-            <div
-              className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
-              style={{ background: `linear-gradient(90deg, transparent, ${p.accent}30, rgba(139,92,246,0.2), transparent)` }}
-            />
-          </>
-        )}
-        {t.key === "ember" && (
-          <div
-            className="absolute bottom-0 left-0 right-0 h-1 pointer-events-none"
-            style={{ background: `linear-gradient(90deg, transparent, ${p.accent}40, rgba(211,84,0,0.3), transparent)` }}
-          />
-        )}
-        {t.key === "frost" && (
-          <div
-            className="absolute top-[-60px] left-1/2 -translate-x-1/2 w-[300px] h-[200px] rounded-full pointer-events-none"
-            style={{ background: "radial-gradient(circle, rgba(59,130,246,0.08) 0%, transparent 70%)" }}
-          />
-        )}
-        {t.key === "midnight" && (
-          <>
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                backgroundImage: `radial-gradient(circle 1px, rgba(129,140,248,0.15) 100%, transparent 100%)`,
-                backgroundSize: "30px 30px",
-              }}
-            />
-            <div
-              className="absolute top-[-60px] left-1/2 -translate-x-1/2 w-[300px] h-[200px] rounded-full pointer-events-none"
-              style={{ background: "radial-gradient(circle, rgba(129,140,248,0.1) 0%, rgba(99,102,241,0.05) 40%, transparent 70%)" }}
-            />
-          </>
-        )}
-        {t.key === "launch" && (
-          <>
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                backgroundImage: `linear-gradient(rgba(59,130,246,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.05) 1px, transparent 1px)`,
-                backgroundSize: "32px 32px",
-              }}
-            />
-            <div
-              className="absolute top-[-40px] left-1/2 -translate-x-1/2 w-[280px] h-[160px] rounded-full pointer-events-none"
-              style={{ background: "radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%)" }}
-            />
-            <div className="absolute top-0 bottom-0 left-1/3 w-px pointer-events-none" style={{ background: "linear-gradient(to bottom, transparent, rgba(59,130,246,0.3), transparent)" }} />
-            <div className="absolute top-0 bottom-0 right-1/3 w-px pointer-events-none" style={{ background: "linear-gradient(to bottom, transparent, rgba(59,130,246,0.2), transparent)" }} />
-          </>
-        )}
-        <div className="relative z-10">
-          <p
-            className="text-[10px] font-medium uppercase tracking-[0.2em] mb-2"
-            style={{ color: p.accent }}
-          >
-            {({ silk: "Curated Collection", aurora: "Northern Lights", ember: "Handcrafted Goods", frost: "Crystal Clear Quality", midnight: "Midnight Collection", launch: "Your Products. Your Brand." } as Record<string, string>)[t.key] || "Digital Storefront"}
-          </p>
-          <h2 className="text-xl font-bold mb-2" style={{ color: p.textColor }}>
-            {name}
-          </h2>
-          <p className="text-xs max-w-[280px] mx-auto mb-4" style={{ color: p.textMuted }}>
-            Premium digital products crafted for creators and entrepreneurs
-          </p>
-          <div
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold"
-            style={{ background: p.buttonBg, color: p.buttonText }}
-          >
-            <ShoppingBag className="h-3 w-3" />
-            Browse Products
           </div>
-        </div>
-      </div>
-
-      <div className="px-5 py-5">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold" style={{ color: p.textColor }}>Featured Products</h3>
-          <span className="text-[10px]" style={{ color: p.textMuted }}>6 products</span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          {SAMPLE_PRODUCTS.map((prod, i) => (
-            <div
-              key={i}
-              className="rounded-md overflow-hidden"
-              style={{
-                background: p.cardBg,
-                border: `1px solid ${p.cardBorder}`,
-              }}
+        ) : (
+          <div
+            className="w-full rounded-sm flex items-center justify-center px-2"
+            style={{
+              background: isZine ? p.accentLight : `linear-gradient(135deg, ${p.accent}28, ${p.accent}0c)`,
+              border: isZine ? "1px solid #111111" : "none",
+              height: "26px",
+            }}
+          >
+            <span
+              className="text-[7px] font-semibold truncate"
+              style={{ color: isZine ? "#111111" : p.accent }}
             >
+              {isPaper ? "Editorial Edition" : isAtelier ? "LOOKBOOK COLLECTION" : isZine ? "INDIE ISSUE #01" : "Premium Digital Products"}
+            </span>
+          </div>
+        )}
+
+        {isBio ? (
+          <div className="space-y-1">
+            {[1, 2].map((i) => (
               <div
-                className="w-full relative"
+                key={i}
+                className="rounded-full px-2 py-1 flex items-center justify-between"
+                style={{ background: p.cardBg, border: cardBorder }}
+              >
+                <div className="h-[3px] rounded-full w-1/2" style={{ background: p.textMuted }} />
+                <div className="h-[5px] rounded-full w-4" style={{ background: p.accent }} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-1.5">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="overflow-hidden"
                 style={{
-                  height: "60px",
-                  background: `linear-gradient(${120 + i * 30}deg, ${p.accent}${i % 2 === 0 ? "20" : "12"}, ${p.accent}05)`,
+                  background: p.cardBg,
+                  border: cardBorder,
+                  boxShadow: cardShadow,
+                  borderRadius: isAtelier ? "1px" : isZine ? "3px" : "4px",
                 }}
               >
-                {i === 0 && (
-                  <div
-                    className="absolute top-1.5 right-1.5 flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[7px] font-bold"
-                    style={{ background: "rgba(16,185,129,0.2)", color: "#6ee7b7", border: "1px solid rgba(16,185,129,0.3)" }}
-                  >
-                    <Star className="h-2 w-2" /> Deal
-                  </div>
-                )}
-              </div>
-              <div className="px-2 py-2">
                 <div
-                  className="inline-block px-1.5 py-0.5 rounded text-[7px] font-medium mb-1.5"
-                  style={{ background: p.tagBg, color: p.tagText }}
-                >
-                  {prod.tag}
+                  className="w-full"
+                  style={{
+                    height: isAtelier ? "22px" : "18px",
+                    background: `linear-gradient(${135 + i * 20}deg, ${p.accent}${i === 1 ? "28" : "16"}, ${p.accent}08)`,
+                  }}
+                />
+                <div className="px-1 py-1">
+                  <div
+                    className="h-[3px] rounded-full mb-0.5"
+                    style={{ background: p.textMuted, width: `${60 + i * 10}%` }}
+                  />
+                  <div
+                    className="h-[3px] rounded-full"
+                    style={{ background: p.accent, width: "40%" }}
+                  />
                 </div>
-                <p className="text-[10px] font-semibold mb-0.5 truncate" style={{ color: p.textColor }}>
-                  {prod.title}
-                </p>
-                <p className="text-[10px] font-bold" style={{ color: p.accent }}>
-                  {prod.price}
-                </p>
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div
-        className="px-5 py-3 text-center"
-        style={{ borderTop: `1px solid ${p.cardBorder}` }}
-      >
-        <p className="text-[9px]" style={{ color: p.textMuted }}>
-          Powered by Sellisy
-        </p>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// Recommend a template from what the store actually sells — one flagship
-// product → a focused sales page; a big catalog → the dense grid; a small
-// creator shop → link-in-bio.
-function recommendTemplate(products?: any[]): { key: string; reason: string } | null {
+// Recommend a template from what the store actually sells — courses/Sublevels
+// → academy; single flagship product → launchpad; large catalog → catalog;
+// otherwise our flagship editorial Paper theme.
+function recommendTemplate(products?: any[], sublevels?: any[]): { key: string; reason: string } | null {
   if (!products) return null;
   const count = products.length;
   const hasCourse = products.some((p) => (p?.productType || "").toLowerCase().includes("course"));
+  if ((sublevels?.length || 0) > 0 || hasCourse) return { key: "academy", reason: "structured for courses and interactive Sublevels" };
   if (count <= 1) return { key: "launchpad", reason: "you're featuring a single product" };
-  if (hasCourse) return { key: "launchpad", reason: "a focused sales page converts courses best" };
   if (count >= 8) return { key: "catalog", reason: "you have a lot of products to browse" };
-  return { key: "bio", reason: "a clean, mobile-first creator shop" };
+  return { key: "paper", reason: "our signature editorial storefront" };
 }
 
 export function TemplateSelector({
@@ -574,38 +545,74 @@ export function TemplateSelector({
   onChange,
   storeName,
   storeSlug,
+  hideBuiltInPreview = false,
+  onHoverTheme,
 }: {
   value: string;
   onChange: (value: string) => void;
   storeName?: string;
   /** When provided, shows a LIVE preview of this store morphing between themes. */
   storeSlug?: string;
+  /** Suppress the inline preview when a parent renders a sticky split-screen preview. */
+  hideBuiltInPreview?: boolean;
+  /** Notify parent on hover/focus so an external studio preview can test-drive themes. */
+  onHoverTheme?: (key: string | null) => void;
 }) {
   const [previewKey, setPreviewKey] = useState<string | null>(null);
-  const previewTemplate = TEMPLATES.find((t) => t.key === previewKey);
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+  const previewIndex = TEMPLATES.findIndex((t) => t.key === previewKey);
+  const previewTemplate = previewIndex >= 0 ? TEMPLATES[previewIndex] : undefined;
   // Hovering a theme "test-drives" it in the live preview without committing.
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const handleHover = (key: string | null) => {
+    setHoveredKey(key);
+    onHoverTheme?.(key);
+  };
+  const stepPreview = (delta: number) => {
+    if (previewIndex < 0) return;
+    const next = (previewIndex + delta + TEMPLATES.length) % TEMPLATES.length;
+    setPreviewKey(TEMPLATES[next].key);
+  };
 
   // Smart recommendation from the store's product mix (shares the storefront
   // query cache with the live preview).
-  const { data: sfData } = useQuery<{ products?: any[] }>({
+  const { data: sfData } = useQuery<{ products?: any[]; sublevels?: any[] }>({
     queryKey: ["/api/storefront", storeSlug],
     enabled: !!storeSlug,
   });
-  const recommendation = useMemo(() => recommendTemplate(sfData?.products), [sfData]);
+  const recommendation = useMemo(() => recommendTemplate(sfData?.products, sfData?.sublevels), [sfData]);
 
   return (
     <>
-      {storeSlug && (
+      {!hideBuiltInPreview && (
         <div className="mb-4">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2 flex-wrap">
             <p className="text-xs font-medium text-muted-foreground">
-              Live preview — <span className="text-foreground">{TEMPLATES.find((t) => t.key === (hoveredKey || value))?.name}</span>
+              Live storefront — <span className="text-foreground font-semibold">{TEMPLATES.find((t) => t.key === (hoveredKey || value))?.name}</span>
               {hoveredKey && hoveredKey !== value && <span className="text-primary"> · hovering</span>}
             </p>
-            <p className="text-[11px] text-muted-foreground/70">Hover a theme to test-drive it</p>
+            <div className="flex items-center gap-3">
+              <p className="hidden sm:block text-[11px] text-muted-foreground/70">Hover any template to test-drive it</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5 text-xs px-2.5"
+                onClick={() => setPreviewKey(hoveredKey || value)}
+                data-testid="button-open-full-preview"
+              >
+                <Maximize2 className="h-3 w-3" />
+                Full Size Preview
+              </Button>
+            </div>
           </div>
-          <LiveStorePreview slug={storeSlug} themeKey={hoveredKey || value} />
+          <LiveStorePreview
+            slug={storeSlug}
+            storeName={storeName}
+            themeKey={hoveredKey || value}
+            height={360}
+            onExpand={() => setPreviewKey(hoveredKey || value)}
+          />
         </div>
       )}
       {recommendation && (
@@ -622,47 +629,49 @@ export function TemplateSelector({
           )}
         </div>
       )}
-      <div className="grid grid-cols-3 lg:grid-cols-6 gap-3" data-testid="template-selector">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" data-testid="template-selector">
         {TEMPLATES.map((t) => {
           const selected = value === t.key;
           const isRecommended = recommendation?.key === t.key;
           const Icon = t.icon;
           return (
-            <div key={t.key} className="relative">
+            <div
+              key={t.key}
+              className="relative flex flex-col rounded-lg overflow-hidden bg-card transition-all duration-200"
+              style={{
+                border: selected
+                  ? "2px solid hsl(var(--primary))"
+                  : "1.5px solid hsl(var(--border))",
+              }}
+            >
               {isRecommended && !selected && (
-                <div className="absolute -top-1.5 -left-1.5 z-10 flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold" style={{ background: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }} data-testid={`badge-recommended-${t.key}`}>
-                  <Star className="h-2 w-2" /> Pick
+                <div className="absolute top-2 left-2 z-10 flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold shadow-sm" style={{ background: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }} data-testid={`badge-recommended-${t.key}`}>
+                  <Star className="h-2.5 w-2.5" /> Pick
+                </div>
+              )}
+              {selected && (
+                <div
+                  className="absolute top-2 right-2 z-10 w-5 h-5 rounded-full flex items-center justify-center shadow-sm"
+                  style={{ background: "hsl(var(--primary))" }}
+                >
+                  <Check className="h-3 w-3 text-primary-foreground" />
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => onChange(t.key)}
-                onMouseEnter={() => setHoveredKey(t.key)}
-                onMouseLeave={() => setHoveredKey(null)}
-                onFocus={() => setHoveredKey(t.key)}
-                onBlur={() => setHoveredKey(null)}
-                className="relative w-full rounded-md text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                style={{
-                  border: selected
-                    ? "2px solid hsl(var(--primary))"
-                    : "2px solid hsl(var(--border))",
-                  padding: "0",
-                }}
+                onMouseEnter={() => handleHover(t.key)}
+                onMouseLeave={() => handleHover(null)}
+                onFocus={() => handleHover(t.key)}
+                onBlur={() => handleHover(null)}
+                className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex-1"
                 data-testid={`button-template-${t.key}`}
               >
-                {selected && (
-                  <div
-                    className="absolute -top-1.5 -right-1.5 z-10 w-5 h-5 rounded-full flex items-center justify-center"
-                    style={{ background: "hsl(var(--primary))" }}
-                  >
-                    <Check className="h-3 w-3 text-primary-foreground" />
-                  </div>
-                )}
-
                 <MiniStorefront t={t} storeName={storeName} />
 
-                <div className="px-2.5 py-2 flex items-center gap-1.5"
-                  style={{ borderTop: `1px solid ${selected ? "hsl(var(--primary) / 0.2)" : "hsl(var(--border))"}` }}
+                <div
+                  className="px-2.5 py-2 flex items-center gap-2"
+                  style={{ borderTop: `1px solid ${selected ? "hsl(var(--primary) / 0.25)" : "hsl(var(--border))"}` }}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: t.preview.accent }} />
                   <div className="min-w-0 flex-1">
@@ -671,11 +680,10 @@ export function TemplateSelector({
                   </div>
                 </div>
               </button>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="absolute bottom-1.5 right-1.5 h-6 gap-1 text-[10px] px-1.5 text-muted-foreground"
+                className="w-full flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                style={{ borderTop: "1px solid hsl(var(--border))" }}
                 onClick={(e) => {
                   e.stopPropagation();
                   setPreviewKey(t.key);
@@ -683,28 +691,79 @@ export function TemplateSelector({
                 data-testid={`button-preview-${t.key}`}
               >
                 <Eye className="h-3 w-3" />
-                Preview
-              </Button>
+                Full preview
+              </button>
             </div>
           );
         })}
       </div>
 
       <Dialog open={!!previewTemplate} onOpenChange={(open) => !open && setPreviewKey(null)}>
-        <DialogContent className="max-w-2xl p-0 gap-0 overflow-hidden">
+        <DialogContent className="max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden [&>button:last-child]:hidden">
           <VisuallyHidden>
-            <DialogTitle>{previewTemplate?.name || "Template"} Preview</DialogTitle>
-            <DialogDescription>Full preview of the {previewTemplate?.name || ""} storefront template</DialogDescription>
+            <DialogTitle>{previewTemplate?.name || "Template"} Full-Size Preview</DialogTitle>
+            <DialogDescription>Interactive full-size preview of the {previewTemplate?.name || ""} storefront template</DialogDescription>
           </VisuallyHidden>
           {previewTemplate && (
             <>
-              <div className="flex items-center justify-between px-4 py-3 border-b">
-                <div className="flex items-center gap-2">
-                  <previewTemplate.icon className="h-4 w-4" style={{ color: previewTemplate.preview.accent }} />
-                  <span className="text-sm font-semibold">{previewTemplate.name} Template</span>
-                  <span className="text-xs text-muted-foreground">— {previewTemplate.subtitle}</span>
+              <div className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-card shrink-0 flex-wrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1 mr-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => stepPreview(-1)}
+                      aria-label="Previous template"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => stepPreview(1)}
+                      aria-label="Next template"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <previewTemplate.icon className="h-4 w-4 shrink-0" style={{ color: previewTemplate.preview.accent }} />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-tight truncate">
+                      {previewTemplate.name} <span className="text-muted-foreground font-normal">— {previewTemplate.subtitle}</span>
+                    </p>
+                    <p className="text-[11px] text-muted-foreground leading-tight">
+                      Template {previewIndex + 1} of {TEMPLATES.length}
+                      {!storeSlug && " · shown with sample products"}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5 bg-muted/40">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("desktop")}
+                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${previewDevice === "desktop" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                      data-testid="full-preview-desktop"
+                    >
+                      <Monitor className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Desktop</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("mobile")}
+                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${previewDevice === "mobile" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                      data-testid="full-preview-mobile"
+                    >
+                      <Smartphone className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Mobile</span>
+                    </button>
+                  </div>
+
                   <Button
                     type="button"
                     size="sm"
@@ -720,15 +779,25 @@ export function TemplateSelector({
                     type="button"
                     variant="ghost"
                     size="icon"
+                    className="h-8 w-8"
                     onClick={() => setPreviewKey(null)}
+                    aria-label="Close preview"
                     data-testid="button-close-preview"
                   >
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
-              <div className="overflow-auto max-h-[70vh]">
-                <FullPreview t={previewTemplate} storeName={storeName} />
+
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <LiveStorePreview
+                  slug={storeSlug}
+                  storeName={storeName}
+                  themeKey={previewTemplate.key}
+                  fullSize={true}
+                  device={previewDevice}
+                  onDeviceChange={setPreviewDevice}
+                />
               </div>
             </>
           )}

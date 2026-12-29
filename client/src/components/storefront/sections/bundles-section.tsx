@@ -48,10 +48,12 @@ export function BundlesSection({ store, bundles, c, theme, isDark, basePath, onP
                     <ProtectedImage protected={!store.allowImageDownload} src={bundle.thumbnailUrl} alt={bundle.name} className="w-20 h-20 rounded-lg object-cover shrink-0" loading="lazy" data-testid={`img-bundle-${bundle.id}`} />
                   )}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1.5">
+                    <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                       <h3 className="font-bold text-base truncate" style={{ color: c.text, fontFamily: theme.typography.headingFamily }} data-testid={`text-bundle-name-${bundle.id}`}>{bundle.name}</h3>
-                      {savingsPct > 0 && (
-                        <span className="t-discount px-2 py-0.5 text-[10px] font-bold rounded-full shrink-0">SAVE {savingsPct}%</span>
+                      {savings > 0 && savingsPct > 0 && (
+                        <span className="t-discount px-2 py-0.5 text-[10px] font-bold rounded-full shrink-0" data-testid={`badge-bundle-savings-${bundle.id}`}>
+                          Save ${(savings / 100).toFixed(savings % 100 === 0 ? 0 : 2)} ({savingsPct}%)
+                        </span>
                       )}
                     </div>
                     {bundle.description && <p className="text-xs line-clamp-2 mb-3" style={{ color: c.textSecondary }}>{bundle.description}</p>}
