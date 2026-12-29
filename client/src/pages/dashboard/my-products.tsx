@@ -22,6 +22,7 @@ import { LessonsEditor } from "@/components/dashboard/lessons-editor";
 import { useUserProfile } from "@/hooks/use-user-profile";
 import type { Product, Store, ProductImage, Category } from "@shared/schema";
 import { CrewEmptyState } from "@/components/dashboard/crew-empty-state";
+import { MockupMaker, type DraftListing } from "@/components/dashboard/mockup-maker";
 
 export default function MyProductsPage() {
   const { toast } = useToast();
@@ -701,6 +702,46 @@ function ProductFormDialog({
     }
   };
 
+  // From the mockup maker: upload the chosen pictures and add them like any others.
+  const addImageFiles = async (files: File[]) => {
+    setImageUploading(true);
+    try {
+      for (const file of files) {
+        const result = await uploadFile(file);
+        if (result) setImages((prev) => [...prev, { url: result.objectPath, isPrimary: prev.length === 0 }]);
+      }
+    } catch {
+      toast({ title: "Image upload failed", variant: "destructive" });
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const applyListing = (listing: DraftListing) => {
+    setTitle(listing.title);
+    setTagline(listing.tagline);
+    setDescription(listing.description);
+    setHighlightsInput(listing.highlights.join("\n"));
+    setTagsInput(listing.tags.join(", "));
+    if (listing.productType !== "course") setProductType(listing.productType);
+  };
+
+  const useFileAsDownload = async (file: File) => {
+    setFileUploading(true);
+    try {
+      const result = await uploadFile(file, "deliverable");
+      if (result) {
+        setFileDelivery("upload");
+        setFileUrl(result.objectPath);
+        toast({ title: "Set as the file buyers download" });
+      }
+    } catch {
+      toast({ title: "File upload failed", variant: "destructive" });
+    } finally {
+      setFileUploading(false);
+    }
+  };
+
   const removeImage = (index: number) => {
     setImages((prev) => {
       const next = prev.filter((_, i) => i !== index);
@@ -858,6 +899,12 @@ function ProductFormDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <MockupMaker
+            onAddImages={addImageFiles}
+            onListing={applyListing}
+            onUseAsDownload={useFileAsDownload}
+            disabled={imageUploading || fileUploading}
+          />
           <div className="space-y-2">
             <Label htmlFor="title">Title</Label>
             <Input

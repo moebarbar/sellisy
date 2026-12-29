@@ -28,7 +28,10 @@ export function stripJsonFences(raw: string): string {
 
 const CALL_TIMEOUT_MS = 90_000;
 
-async function callOnce(params: { prompt: string; model: string; maxTokens: number; apiKey: string }): Promise<string> {
+export type PromptImage = { mediaType: "image/jpeg" | "image/png"; data: string };
+type Effort = "low" | "medium" | "high";
+
+async function callOnce(params: { prompt: string; model: string; maxTokens: number; apiKey: string; image?: PromptImage; effort?: Effort }): Promise<string> {
   // Hard per-call timeout — without it a hung connection can stall a
   // launch past the stuck-run threshold and strand the user.
   const res = await fetch(API_URL, {
@@ -42,7 +45,16 @@ async function callOnce(params: { prompt: string; model: string; maxTokens: numb
     body: JSON.stringify({
       model: params.model,
       max_tokens: params.maxTokens,
-      messages: [{ role: "user", content: params.prompt }],
+      messages: [{
+        role: "user",
+        content: params.image
+          ? [
+              { type: "image", source: { type: "base64", media_type: params.image.mediaType, data: params.image.data } },
+              { type: "text", text: params.prompt },
+            ]
+          : params.prompt,
+      }],
+      ...(params.effort ? { output_config: { effort: params.effort } } : {}),
     }),
   });
 
@@ -52,7 +64,10 @@ async function callOnce(params: { prompt: string; model: string; maxTokens: numb
     throw new AnthropicError(`Anthropic ${res.status}: ${body}`, retryable);
   }
   const json = (await res.json()) as any;
-  const text = json?.content?.[0]?.text;
+  // Newer models may put a thinking block first: take the text blocks, wherever they are.
+  const text = Array.isArray(json?.content)
+    ? json.content.filter((b: any) => b?.type === "text" && typeof b.text === "string").map((b: any) => b.text).join("")
+    : undefined;
   if (typeof text !== "string" || !text) {
     throw new AnthropicError("Anthropic returned an empty completion", true);
   }
@@ -63,6 +78,10 @@ export async function claudeJson<T = unknown>(params: {
   prompt: string;
   maxTokens?: number;
   model?: string;
+  /** A picture for the model to look at alongside the prompt. */
+  image?: PromptImage;
+  /** Reasoning effort; omit to use the model's default. */
+  effort?: Effort;
 }): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new AnthropicError("ANTHROPIC_API_KEY is not configured", false);
@@ -76,7 +95,7 @@ export async function claudeJson<T = unknown>(params: {
   for (let attempt = 0; ; attempt++) {
     let text: string;
     try {
-      text = await callOnce({ prompt, model, maxTokens, apiKey });
+      text = await callOnce({ prompt, model, maxTokens, apiKey, image: params.image, effort: params.effort });
     } catch (err: any) {
       const retryable = err instanceof AnthropicError ? err.retryable : true;
       if (retryable && attempt < MAX_TRANSIENT_RETRIES) {

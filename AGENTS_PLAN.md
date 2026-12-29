@@ -113,7 +113,14 @@ Each entry lists the job, how it works, what it may do, and how we judge it.
   5. The seller approves.
 - **Never.** Real people, other companies' logos or characters, before-and-after claims, fake reviews or screenshots.
 - **Good means.** Seller accepts the first image at least 60% of the time. Zero images with misspelled text reach the seller.
-- **Built so far.** Step 2, inside the finder. Steps 1, 3 and 4 as described are still to build; step 3 needs fonts bundled into the server image.
+- **Built so far.** Step 2, inside the finder. Separately, product mockups: a seller drops a PDF or picture on the product form and gets four mockups in one fixed Sellisy style (cover, inside, banner, Pinterest), drawn in the browser from their real pages with no AI, plus a listing written by Claude from the file. The standard lives in `client/src/lib/mockups/standards.ts`.
+- **How mockup quality is raised (no model training).**
+  1. *The standard is code.* Sizes, layouts, shadow and backdrop are fixed in one file, so every mockup matches and a change improves all of them.
+  2. *Photo scenes next.* A small library of real-looking scenes (desk, tablet, laptop, hands holding a book), each with a marked blank area. The seller's real page is fitted into that area by code. Scenes are made once, by a designer or by Gemini, and approved by a person before they join the library.
+  3. *A reference set.* 30 to 50 mockups we consider excellent become the yardstick. New scenes are compared against them.
+  4. *Claude as checker.* It looks at each finished mockup against a short checklist (product readable, nothing cut off, nothing distorted) and rejects failures.
+  5. *Learn from sellers.* Which shots sellers keep, replace or delete is recorded per scene. Scenes that are rarely kept are retired.
+- **Earlier status note.** Steps 1, 3 and 4 as described are still to build; step 3 needs fonts bundled into the server image.
 
 ### 7. Finder (first version built)
 

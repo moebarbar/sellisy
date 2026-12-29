@@ -7,6 +7,9 @@
 
 import { Router } from "express";
 import { storeProductGate } from "../lib/store-product-gate";
+import rateLimit from "express-rate-limit";
+import { listingInput, writeListing, LISTING_COST_MICROS } from "../ai/listing";
+import { platformAiPaused, recordPlatformSpend } from "../lib/ai-limits";
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 
@@ -785,4 +788,35 @@ productsRouter.post("/api/coupons/validate", async (req, res) => {
   if (coupon.expiresAt && new Date() > coupon.expiresAt) return res.status(400).json({ message: "Coupon has expired" });
 
   res.json({ valid: true, discountType: coupon.discountType, discountValue: coupon.discountValue, couponId: coupon.id });
+});
+
+// Write a listing (title, tagline, description, highlights, tags) from the
+// product the seller dropped in. It drafts only: nothing is saved until the
+// seller saves the product form. Every call is a paid AI request, so it is
+// limited per address here and by the platform's daily safety limit.
+const draftListingLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  message: { message: "Too many listings drafted. Please try again in an hour." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+productsRouter.post("/api/products/draft-listing", draftListingLimiter, isAuthenticated, async (req, res) => {
+  const parsed = listingInput.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "That file could not be read for a listing." });
+  if (!parsed.data.text.trim() && !parsed.data.image && !parsed.data.notes.trim()) {
+    return res.status(400).json({ message: "Add a line about the product, or drop a file with text or a cover." });
+  }
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ message: "AI writing is not set up yet." });
+  if (platformAiPaused()) return res.status(503).json({ message: "AI features are paused for today. Please try again tomorrow." });
+
+  try {
+    const listing = await writeListing(parsed.data);
+    recordPlatformSpend(LISTING_COST_MICROS);
+    res.json(listing);
+  } catch (err) {
+    console.error("[listing] draft failed:", (err as Error).message);
+    res.status(502).json({ message: "The listing could not be written this time. Try again, or write it yourself." });
+  }
 });
