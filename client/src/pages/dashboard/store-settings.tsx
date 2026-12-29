@@ -16,7 +16,7 @@ import { LiveStorePreview } from "@/components/dashboard/live-store-preview";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { DomainSettings } from "@/components/dashboard/domain-settings";
-import { Store, Loader2, AlertTriangle, Trash2, Upload, X, ImageIcon, CreditCard, CheckCircle2, XCircle, FileText, Megaphone, Globe, ExternalLink, Mail } from "lucide-react";
+import { Store, Loader2, AlertTriangle, Trash2, Upload, X, ImageIcon, CreditCard, CheckCircle2, XCircle, FileText, Megaphone, Globe, ExternalLink, Mail, Monitor, Smartphone } from "lucide-react";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { AboutSettingsCard } from "@/components/dashboard/about-settings";
 import { NewsletterSettingsCard } from "@/components/dashboard/newsletter-settings";
@@ -46,6 +46,8 @@ export default function StoreSettingsPage() {
   const [, setLocation] = useLocation();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [hoveredTemplate, setHoveredTemplate] = useState<string | null>(null);
+  const [studioFullscreenOpen, setStudioFullscreenOpen] = useState(false);
+  const [studioDevice, setStudioDevice] = useState<"desktop" | "mobile">("desktop");
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -375,6 +377,9 @@ export default function StoreSettingsPage() {
               slug={activeStore.slug}
               themeKey={hoveredTemplate || templateKey}
               height={640}
+              device={studioDevice}
+              onDeviceChange={setStudioDevice}
+              onExpand={() => setStudioFullscreenOpen(true)}
               overrides={{
                 name: name || activeStore.name,
                 tagline: tagline || null,
@@ -386,6 +391,92 @@ export default function StoreSettingsPage() {
                 footerText: footerText || null,
               }}
             />
+
+            <Dialog open={studioFullscreenOpen} onOpenChange={setStudioFullscreenOpen}>
+              <DialogContent className="max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 gap-0 overflow-hidden [&>button:last-child]:hidden">
+                <DialogHeader className="sr-only">
+                  <DialogTitle>{name || activeStore.name} Full-Size Studio Preview</DialogTitle>
+                  <DialogDescription>Full-size preview of your storefront with live unsaved changes</DialogDescription>
+                </DialogHeader>
+                <div className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-card shrink-0 flex-wrap">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-tight flex items-center gap-2 truncate">
+                      {name || activeStore.name}
+                      {hasChanges && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                          Unsaved
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground capitalize truncate">
+                      Theme: {hoveredTemplate || templateKey}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5 bg-muted/40">
+                      <button
+                        type="button"
+                        onClick={() => setStudioDevice("desktop")}
+                        className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${studioDevice === "desktop" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                        data-testid="studio-fullscreen-desktop"
+                      >
+                        <Monitor className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Desktop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStudioDevice("mobile")}
+                        className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${studioDevice === "mobile" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                        data-testid="studio-fullscreen-mobile"
+                      >
+                        <Smartphone className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Mobile</span>
+                      </button>
+                    </div>
+                    {hasChanges && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!name.trim() || !slug.trim() || updateMutation.isPending}
+                        onClick={() => updateMutation.mutate()}
+                      >
+                        {updateMutation.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                        Save Changes
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => setStudioFullscreenOpen(false)}
+                      aria-label="Close full-size preview"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex-1 min-h-0 overflow-hidden">
+                  <LiveStorePreview
+                    slug={activeStore.slug}
+                    themeKey={hoveredTemplate || templateKey}
+                    fullSize={true}
+                    device={studioDevice}
+                    onDeviceChange={setStudioDevice}
+                    overrides={{
+                      name: name || activeStore.name,
+                      tagline: tagline || null,
+                      accentColor: /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : activeStore.accentColor,
+                      logoUrl: logoUrl || null,
+                      heroBannerUrl: heroBannerUrl || null,
+                      announcementText: announcementText || null,
+                      announcementLink: announcementLink || null,
+                      footerText: footerText || null,
+                    }}
+                  />
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         )}
       </div>

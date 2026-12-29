@@ -1,6 +1,7 @@
 import type { Product, Store } from "@shared/schema";
 import { ArrowRight } from "lucide-react";
 import { ProtectedImage } from "@/components/protected-image";
+import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import type { ThemeColors, StorefrontTheme } from "../theme-types";
 
 export type BundleWithProducts = {
@@ -23,10 +24,12 @@ interface BundlesSectionProps {
 }
 
 export function BundlesSection({ store, bundles, c, theme, isDark, basePath, onPrefetchBundle }: BundlesSectionProps) {
+  const revealRef = useScrollReveal();
+
   if (bundles.length === 0) return null;
 
   return (
-    <div className={`mx-auto ${theme.layout.maxWidth} px-6 pb-24 relative z-10 block`}>
+    <div ref={revealRef} className={`mx-auto ${theme.layout.maxWidth} px-6 pb-24 relative z-10 block`}>
       <div className="mt-20">
         <div className="text-center mb-12">
           {theme.renderDivider?.(isDark)}

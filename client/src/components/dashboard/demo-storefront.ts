@@ -211,59 +211,63 @@ export function buildDemoStorefront(storeName?: string, templateKey?: string): D
     },
   ];
 
-  const testimonials = [
+  const testimonials: StoreTestimonial[] = [
     {
       id: "demo-t1",
       storeId: "demo-store",
-      authorName: "Maya Chen",
-      authorRole: "Product Designer",
-      authorAvatarUrl: null,
+      name: "Maya Chen",
+      role: "Product Designer",
+      avatarUrl: null,
       quote: "The Launch OS paid for itself on day one. Everything felt clear, calm, and ready to ship.",
-      rating: 5,
       sortOrder: 0,
       createdAt: now,
+      updatedAt: now,
     },
     {
       id: "demo-t2",
       storeId: "demo-store",
-      authorName: "Jordan Patel",
-      authorRole: "Solo Founder",
-      authorAvatarUrl: null,
+      name: "Jordan Patel",
+      role: "Solo Founder",
+      avatarUrl: null,
       quote: "Best breakdown of digital product pricing I've read—no fluff, just real numbers and templates.",
-      rating: 5,
       sortOrder: 1,
       createdAt: now,
+      updatedAt: now,
     },
-  ] as unknown as StoreTestimonial[];
+  ];
 
-  const reviews = [
+  const reviews: Array<StoreReview & { customerName: string }> = [
     {
       id: "demo-r1",
       storeId: "demo-store",
+      customerId: "demo-c1",
       productId: p1.id,
-      orderId: null,
-      reviewerName: "Alex R.",
-      reviewerEmail: null,
+      orderId: "demo-o1",
       rating: 5,
-      comment: "Super clean structure and easy to customize for my store.",
-      isVerified: true,
+      title: "Clean and ready to launch",
+      content: "Super clean structure and easy to customize for my store.",
+      ownerReply: null,
+      ownerReplyAt: null,
       createdAt: now,
+      customerName: "Alex R.",
     },
     {
       id: "demo-r2",
       storeId: "demo-store",
+      customerId: "demo-c2",
       productId: p2.id,
-      orderId: null,
-      reviewerName: "Samira K.",
-      reviewerEmail: null,
+      orderId: "demo-o2",
       rating: 5,
-      comment: "Helped me bundle my templates properly and boost average order value.",
-      isVerified: true,
+      title: "Instant AOV lift",
+      content: "Helped me bundle my templates properly and boost average order value.",
+      ownerReply: null,
+      ownerReplyAt: null,
       createdAt: now,
+      customerName: "Samira K.",
     },
-  ] as unknown as StoreReview[];
+  ];
 
-  const faqs = [
+  const faqs: StoreFaq[] = [
     {
       id: "demo-f1",
       storeId: "demo-store",
@@ -271,6 +275,7 @@ export function buildDemoStorefront(storeName?: string, templateKey?: string): D
       answer: "Instantly. You get a direct download link by email and lifetime access in your buyer portal.",
       sortOrder: 0,
       createdAt: now,
+      updatedAt: now,
     },
     {
       id: "demo-f2",
@@ -279,8 +284,9 @@ export function buildDemoStorefront(storeName?: string, templateKey?: string): D
       answer: "Yes, every paid toolkit includes a commercial license for client projects.",
       sortOrder: 1,
       createdAt: now,
+      updatedAt: now,
     },
-  ] as unknown as StoreFaq[];
+  ];
 
   return {
     store,

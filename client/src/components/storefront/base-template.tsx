@@ -259,10 +259,18 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
   ].filter(s => s.url);
 
   const isGrid = theme.layout.productLayout === "grid";
+  const announcementStyle = theme.renderAnnouncementStyle?.(c, mode) || { background: c.btnGradient };
+  const announcementTextColor = (announcementStyle.color as string) || (theme.id === "silk" ? c.accent : "#fff");
 
   return (
-    <div style={{ background: c.bg, color: c.text }} className="min-h-screen relative overflow-hidden">
-      <style>{theme.css(c, mode)}</style>
+    <div
+      style={{ background: c.bg, color: c.text }}
+      className={`min-h-screen relative overflow-hidden ${isPreview ? "sf-preview-mode" : ""}`}
+    >
+      <style>
+        {theme.css(c, mode)}
+        {isPreview ? "\n.sf-preview-mode .sf-reveal-item { opacity: 1 !important; transform: none !important; }" : ""}
+      </style>
 
       {theme.renderBackground?.(c, mode)}
 
@@ -270,28 +278,28 @@ function BaseTemplateInner({ store, products, bundles, theme, testimonials = [],
         <div
           data-testid="banner-announcement"
           className="relative z-20"
-          style={theme.renderAnnouncementStyle?.(c, mode) || { background: c.btnGradient }}
+          style={announcementStyle}
         >
           <div className={`mx-auto ${theme.layout.maxWidth} px-6 py-2.5 flex items-center justify-center gap-3`}>
-            <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: theme.id === "silk" ? c.accent : "#fff" }} />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: announcementTextColor }} />
             {store.announcementLink ? (
               <a
                 href={store.announcementLink}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm font-medium hover:underline truncate"
-                style={{ color: theme.id === "silk" ? c.accent : "#fff", fontFamily: theme.typography.bodyFamily }}
+                style={{ color: announcementTextColor, fontFamily: theme.typography.bodyFamily }}
                 data-testid="link-announcement"
               >
                 {store.announcementText}
               </a>
             ) : (
-              <span className="text-sm font-medium truncate" style={{ color: theme.id === "silk" ? c.accent : "#fff", fontFamily: theme.typography.bodyFamily }}>{store.announcementText}</span>
+              <span className="text-sm font-medium truncate" style={{ color: announcementTextColor, fontFamily: theme.typography.bodyFamily }}>{store.announcementText}</span>
             )}
             <button
               onClick={dismissAnnouncement}
               className="shrink-0 flex items-center justify-center w-6 h-6 rounded-full transition-colors"
-              style={{ color: theme.id === "silk" ? c.accentAlt : "rgba(255,255,255,0.8)" }}
+              style={{ color: theme.id === "silk" ? c.accentAlt : announcementTextColor, opacity: 0.85 }}
               data-testid="button-dismiss-announcement"
               aria-label="Dismiss announcement"
             >
