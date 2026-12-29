@@ -15,7 +15,6 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -23,6 +22,14 @@ import {
   SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -41,7 +48,6 @@ import {
   Layers,
   Ticket,
   Loader2,
-  Settings,
   Sparkles,
   Crown,
   BookOpen,
@@ -65,29 +71,35 @@ import {
   Moon,
   Sun,
   Wind,
+  Zap,
+  Globe,
+  LayoutGrid,
+  Plus,
+  Check,
+  PanelLeft,
 } from "lucide-react";
 
-type NavItem = { title: string; url: string; icon: typeof Package; badge?: number };
+type NavItem = { title: string; url: string; icon: typeof Package };
 
-const primaryNav: NavItem[] = [
-  { title: "Economy", url: "/dashboard", icon: TrendingUp },
+const topCrewNav: NavItem[] = [
+  { title: "Economy", url: "/dashboard", icon: LayoutGrid },
   { title: "Your crew", url: "/dashboard/agents", icon: Bot },
-  { title: "Products", url: "/dashboard/products", icon: Package },
-  { title: "Sublevels", url: "/dashboard/sublevels", icon: Layers3 },
+  { title: "Results", url: "/dashboard/analytics", icon: BarChart3 },
   { title: "Customers", url: "/dashboard/customers", icon: Users },
-  { title: "Storefront", url: "/dashboard/settings", icon: Store },
 ];
 
-const catalogNav: NavItem[] = [
-  { title: "My Products", url: "/dashboard/my-products", icon: Sparkles },
-  { title: "200+ Vault", url: "/dashboard/library", icon: ShoppingBag },
+const storeNav: NavItem[] = [
+  { title: "Products", url: "/dashboard/products", icon: Package },
+  { title: "Sublevels", url: "/dashboard/sublevels", icon: Layers3 },
   { title: "Courses", url: "/dashboard/courses", icon: GraduationCap },
   { title: "Bundles", url: "/dashboard/bundles", icon: Layers },
   { title: "Orders", url: "/dashboard/orders", icon: ShoppingCart },
+  { title: "Storefront & plan", url: "/dashboard/settings", icon: Store },
 ];
 
-const growNav: NavItem[] = [
-  { title: "Analytics", url: "/dashboard/analytics", icon: BarChart3 },
+const moreNav: NavItem[] = [
+  { title: "200+ Vault", url: "/dashboard/library", icon: ShoppingBag },
+  { title: "My Products", url: "/dashboard/my-products", icon: Sparkles },
   { title: "Marketing", url: "/dashboard/marketing", icon: BookOpen },
   { title: "Newsletter", url: "/dashboard/newsletter", icon: Mail },
   { title: "Coupons", url: "/dashboard/coupons", icon: Ticket },
@@ -99,20 +111,20 @@ const growNav: NavItem[] = [
 
 const TIER_BADGE_STYLES: Record<string, string> = {
   basic: "bg-muted text-muted-foreground",
-  pro: "bg-primary/25 text-foreground dark:bg-primary/15 dark:text-primary",
-  max: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  pro: "bg-[#F5E642]/40 text-[#141416] dark:bg-primary/20 dark:text-primary",
+  max: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
 };
 
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
   const { tier, isAdmin, isOnTrial } = useUserProfile();
-  const { setOpenMobile } = useSidebar();
-  const { activeStore, activeStoreId } = useActiveStore();
+  const { setOpenMobile, toggleSidebar } = useSidebar();
+  const { stores, activeStore, activeStoreId, setActiveStoreId } = useActiveStore();
   const { theme, toggleTheme, calm, toggleCalm } = useTheme();
-  const [moreOpen, setMoreOpen] = useState(() =>
-    [...catalogNav, ...growNav].some((item) => location.startsWith(item.url)),
-  );
+  const [storeOpen, setStoreOpen] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(true);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const { data: myAffiliations } = useQuery<any[]>({
     queryKey: ["/api/affiliate/me"],
@@ -120,7 +132,7 @@ export function AppSidebar() {
   const hasAffiliations = (myAffiliations?.length ?? 0) > 0;
 
   const { data: agentData } = useQuery<{
-    agents: { monthlyBudgetCents: number; monthSpendMicros: number }[];
+    agents: { enabled: boolean; monthlyBudgetCents: number; monthSpendMicros: number }[];
   }>({
     queryKey: ["/api/stores", activeStoreId, "agents"],
     queryFn: async () => (await apiRequest("GET", `/api/stores/${activeStoreId}/agents`)).json(),
@@ -136,6 +148,7 @@ export function AppSidebar() {
   });
 
   const pendingCount = (actionsData ?? []).filter((a) => a.status === "pending").length;
+  const activeAgentsCount = (agentData?.agents ?? []).filter((a) => a.enabled).length;
   const totalBudgetCents = (agentData?.agents ?? []).reduce(
     (s, a) => s + (a.monthlyBudgetCents || 0),
     0,
@@ -145,16 +158,19 @@ export function AppSidebar() {
     0,
   );
   const spendDollars = totalSpendMicros / 1_000_000;
-  const budgetDollars = totalBudgetCents / 100;
+  const budgetDollars = totalBudgetCents > 0 ? totalBudgetCents / 100 : 15;
+  const remainingDollars = Math.max(0, budgetDollars - spendDollars);
   const spendPct = budgetDollars > 0 ? Math.min(100, (spendDollars / budgetDollars) * 100) : 0;
 
   const displayName = user?.firstName
     ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ""}`
-    : user?.email || "User";
+    : user?.email?.split("@")[0] || "Creator";
+
+  const displayEmail = user?.email || "";
 
   const initials = user?.firstName
     ? `${user.firstName[0]}${user.lastName?.[0] || ""}`.toUpperCase()
-    : "U";
+    : (displayName[0] || "U").toUpperCase();
 
   const isNavActive = (url: string) =>
     url === "/dashboard"
@@ -163,207 +179,318 @@ export function AppSidebar() {
         ? location.startsWith("/dashboard/content-creator") || location.startsWith("/dashboard/kb/")
         : location.startsWith(url);
 
-  return (
-    <Sidebar>
-      <SidebarHeader className="px-4 pt-4 pb-3">
-        <Link href="/">
-          <span className="cursor-pointer inline-flex items-center" data-testid="link-sidebar-home">
-            <SellisyWordmark size="md" />
-          </span>
-        </Link>
-        {activeStore && (
-          <span
-            className="mt-1 text-xs text-muted-foreground truncate block"
-            data-testid="text-sidebar-active-store"
+  const renderLinkItem = (item: NavItem) => {
+    const active = isNavActive(item.url);
+    return (
+      <SidebarMenuItem key={item.title}>
+        <SidebarMenuButton
+          asChild
+          isActive={active}
+          className="h-9 rounded-xl px-2.5 text-[13.5px] font-medium transition-colors"
+        >
+          <Link
+            href={item.url}
+            onClick={() => setOpenMobile(false)}
+            onMouseEnter={() => prefetchDashboardRoute(queryClient, item.url, activeStoreId)}
+            onFocus={() => prefetchDashboardRoute(queryClient, item.url, activeStoreId)}
           >
-            {activeStore.name}
-          </span>
-        )}
-      </SidebarHeader>
+            <item.icon className={`h-4 w-4 shrink-0 ${active ? "text-foreground" : "text-muted-foreground"}`} />
+            <span className="truncate" data-testid={`link-nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}>
+              {item.title}
+            </span>
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  };
 
-      <SidebarContent className="px-2">
-        {/* Core 6-Hub Creator OS Navigation */}
-        <SidebarGroup className="py-1">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {primaryNav.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={isNavActive(item.url)} className="rounded-xl">
-                    <Link
-                      href={item.url}
-                      onClick={() => setOpenMobile(false)}
-                      onMouseEnter={() => prefetchDashboardRoute(queryClient, item.url, activeStoreId)}
-                      onFocus={() => prefetchDashboardRoute(queryClient, item.url, activeStoreId)}
+  return (
+    <>
+      <Sidebar className="border-r border-sidebar-border bg-sidebar">
+        {/* Top Brand + Compact Store Switcher Card */}
+        <SidebarHeader className="px-3 pt-3.5 pb-2 space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <Link href="/">
+              <span className="cursor-pointer inline-flex items-center" data-testid="link-sidebar-home">
+                <SellisyWordmark size="md" />
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label="Toggle sidebar"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-background/60 px-2.5 py-2 text-left hover:bg-muted/70 transition-colors"
+                data-testid="sidebar-store-picker"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-card border border-border text-foreground shadow-2xs">
+                  <Store className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <span
+                    className="block truncate text-xs font-semibold text-foreground"
+                    data-testid="text-sidebar-active-store"
+                  >
+                    {activeStore ? activeStore.name : "Create a store"}
+                  </span>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {activeAgentsCount > 0 ? `${activeAgentsCount} active · 8 crew` : "8 crew ready"}
+                  </span>
+                </div>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+              {stores.length > 0 && (
+                <>
+                  <DropdownMenuLabel>Your Stores</DropdownMenuLabel>
+                  {stores.map((store) => (
+                    <DropdownMenuItem
+                      key={store.id}
+                      onClick={() => setActiveStoreId(store.id)}
                     >
-                      <item.icon className="h-4 w-4" />
-                      <span data-testid={`link-nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}>
-                        {item.title}
-                      </span>
+                      <Store className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                      <span className="flex-1 truncate">{store.name}</span>
+                      {store.id === activeStoreId && <Check className="h-3.5 w-3.5 ml-1" />}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuItem onClick={() => setCreateOpen(true)}>
+                <Plus className="h-3.5 w-3.5 mr-2" />
+                Create New Store
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </SidebarHeader>
+
+        {/* Scrollable Navigation Sections */}
+        <SidebarContent className="px-2.5 py-1 space-y-2">
+          {/* Top Core Economy & Crew Links */}
+          <SidebarGroup className="p-0">
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {topCrewNav.slice(0, 2).map(renderLinkItem)}
+
+                {/* Needs you — Approval Queue right under Your crew */}
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={false}
+                    className="h-9 rounded-xl px-2.5 text-[13.5px] font-medium"
+                  >
+                    <Link href="/dashboard/agents" onClick={() => setOpenMobile(false)}>
+                      <Inbox className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="flex-1 truncate" data-testid="link-nav-needs-you">Needs you</span>
+                      {pendingCount > 0 && (
+                        <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#141416] text-[#F5E642] dark:bg-[#F5E642] dark:text-[#141416] px-1.5 font-mono text-[10px] font-bold">
+                          {pendingCount}
+                        </span>
+                      )}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              ))}
 
-              {/* Needs you — live shortcut to Approval Queue */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={false} className="rounded-xl">
-                  <Link
-                    href="/dashboard/agents"
-                    onClick={() => setOpenMobile(false)}
-                  >
-                    <Inbox className="h-4 w-4" />
-                    <span className="flex-1" data-testid="link-nav-needs-you">Needs you</span>
-                    {pendingCount > 0 && (
-                      <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#141416] text-[#F5E642] dark:bg-[#F5E642] dark:text-[#141416] px-1.5 font-mono text-[10px] font-bold">
-                        {pendingCount}
-                      </span>
-                    )}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {/* Collapsible Shelf & Growth Tools (keeps all legacy tools 1-click away without clutter) */}
-        <SidebarGroup className="py-1">
-          <button
-            type="button"
-            onClick={() => setMoreOpen((o) => !o)}
-            className="flex w-full items-center justify-between px-2 py-1.5 text-[11px] font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-            data-testid="button-toggle-more-tools"
-          >
-            <span>Shelf &amp; Growth Tools</span>
-            {moreOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-          </button>
-
-          {moreOpen && (
-            <SidebarGroupContent className="mt-1">
-              <SidebarMenu>
-                {[...catalogNav, ...growNav].map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={isNavActive(item.url)} className="rounded-xl">
-                      <Link
-                        href={item.url}
-                        onClick={() => setOpenMobile(false)}
-                        onMouseEnter={() => prefetchDashboardRoute(queryClient, item.url, activeStoreId)}
-                        onFocus={() => prefetchDashboardRoute(queryClient, item.url, activeStoreId)}
-                      >
-                        <item.icon className="h-4 w-4" />
-                        <span data-testid={`link-nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}>
-                          {item.title}
-                        </span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-                {hasAffiliations && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={location.startsWith("/dashboard/earnings")} className="rounded-xl">
-                      <Link href="/dashboard/earnings" onClick={() => setOpenMobile(false)}>
-                        <Wallet className="h-4 w-4" />
-                        <span data-testid="link-nav-earnings">My Earnings</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-                {isAdmin && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={location.startsWith("/dashboard/data-health")} className="rounded-xl">
-                      <Link href="/dashboard/data-health" onClick={() => setOpenMobile(false)}>
-                        <ShieldCheck className="h-4 w-4" />
-                        <span data-testid="link-nav-data-health">Data Health</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
+                {topCrewNav.slice(2).map(renderLinkItem)}
               </SidebarMenu>
             </SidebarGroupContent>
-          )}
-        </SidebarGroup>
-      </SidebarContent>
+          </SidebarGroup>
 
-      <SidebarFooter className="p-3 space-y-2.5 border-t border-sidebar-border">
-        {/* Live AI Budget Cap Safety Meter */}
-        {activeStoreId && (
-          <Link href="/dashboard/agents" onClick={() => setOpenMobile(false)}>
-            <div
-              className="rounded-xl border border-border bg-muted/50 px-3 py-2.5 space-y-1.5 cursor-pointer hover:bg-muted/80 transition-colors"
-              data-testid="sidebar-budget-meter"
-            >
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-muted-foreground font-medium">AI Budget Cap</span>
-                <span className="font-mono font-semibold text-foreground tabular-nums">
-                  ${spendDollars.toFixed(2)} / ${budgetDollars > 0 ? budgetDollars.toFixed(0) : "15"}
+          {/* Signature Bold Obsidian Action Pill (Visual Anchor) */}
+          <div className="px-0.5 pt-0.5 pb-1">
+            <Link href="/dashboard/sublevels" onClick={() => setOpenMobile(false)}>
+              <div
+                className="group flex items-center gap-2.5 rounded-xl bg-[#141416] text-[#F7F5EE] dark:bg-[#F5E642] dark:text-[#141416] px-2.5 py-2 shadow-sm hover:opacity-95 transition-all cursor-pointer"
+                data-testid="button-sidebar-launch-cta"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#F5E642] text-[#141416] dark:bg-[#141416] dark:text-[#F5E642]">
+                  <Zap className="h-3.5 w-3.5 fill-current" />
                 </span>
+                <span className="text-[13.5px] font-bold tracking-tight">Build a Sublevel</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-background border border-border/70">
-                <div
-                  className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-                  style={{ width: `${Math.max(spendDollars > 0 ? 4 : 0, spendPct)}%` }}
-                />
-              </div>
-            </div>
-          </Link>
-        )}
-
-        {/* Dark / Calm Mode Toggles */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-muted/60 p-1 border border-border/70">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            data-testid="button-toggle-dark"
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
-              theme === "dark"
-                ? "bg-card text-foreground shadow-sm border border-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span>{theme === "dark" ? "Paper" : "Dark"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleCalm}
-            data-testid="button-toggle-calm"
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
-              calm
-                ? "bg-card text-foreground shadow-sm border border-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Wind className="h-3.5 w-3.5" />
-            <span>Calm</span>
-          </button>
-        </div>
-
-        {/* User Profile Row */}
-        <div className="flex items-center gap-2 pt-0.5">
-          <Avatar className="h-8 w-8 border border-border">
-            {user?.profileImageUrl && <AvatarImage src={user.profileImageUrl} alt={displayName} />}
-            <AvatarFallback className="text-xs font-bold">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0">
-            <span className="text-xs font-semibold truncate block" data-testid="text-username">
-              {displayName}
-            </span>
-            <Badge className={`text-[10px] border-0 gap-0.5 ${TIER_BADGE_STYLES[tier]}`} data-testid="badge-plan-tier">
-              {tier === "max" ? <Crown className="h-2.5 w-2.5" /> : tier === "pro" ? <Sparkles className="h-2.5 w-2.5" /> : null}
-              {isOnTrial ? "TRIAL" : `${tier.toUpperCase()} plan`}
-            </Badge>
+            </Link>
           </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => logout()}
-            data-testid="button-logout"
-            aria-label="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
-        </div>
-      </SidebarFooter>
-    </Sidebar>
+
+          {/* Section 1: YOUR STORE (Expanded by default) */}
+          <SidebarGroup className="p-0">
+            <button
+              type="button"
+              onClick={() => setStoreOpen((o) => !o)}
+              className="flex w-full items-center gap-2 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/75 hover:text-foreground transition-colors"
+              data-testid="button-toggle-your-store"
+            >
+              <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="flex-1 text-left">Your Store</span>
+              {storeOpen ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
+            </button>
+
+            {storeOpen && (
+              <SidebarGroupContent className="mt-0.5">
+                <SidebarMenu className="gap-0.5">
+                  {storeNav.map(renderLinkItem)}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            )}
+          </SidebarGroup>
+
+          {/* Section 2: MORE (Expanded by default — zero dead white void!) */}
+          <SidebarGroup className="p-0">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((o) => !o)}
+              className="flex w-full items-center gap-2 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/75 hover:text-foreground transition-colors"
+              data-testid="button-toggle-more-tools"
+            >
+              <TrendingUp className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="flex-1 text-left">More</span>
+              {moreOpen ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
+            </button>
+
+            {moreOpen && (
+              <SidebarGroupContent className="mt-0.5">
+                <SidebarMenu className="gap-0.5">
+                  {moreNav.map(renderLinkItem)}
+                  {hasAffiliations && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild isActive={location.startsWith("/dashboard/earnings")} className="h-9 rounded-xl px-2.5 text-[13.5px] font-medium">
+                        <Link href="/dashboard/earnings" onClick={() => setOpenMobile(false)}>
+                          <Wallet className="h-4 w-4 text-muted-foreground" />
+                          <span data-testid="link-nav-earnings">My Earnings</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+                  {isAdmin && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild isActive={location.startsWith("/dashboard/data-health")} className="h-9 rounded-xl px-2.5 text-[13.5px] font-medium">
+                        <Link href="/dashboard/data-health" onClick={() => setOpenMobile(false)}>
+                          <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                          <span data-testid="link-nav-data-health">Data Health</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            )}
+          </SidebarGroup>
+        </SidebarContent>
+
+        {/* Compact, Clean Footer (Zero bottom clipping) */}
+        <SidebarFooter className="px-3 pt-2 pb-3 space-y-2 border-t border-sidebar-border">
+          {/* Warm Archival AI Budget Card */}
+          {activeStoreId && (
+            <Link href="/dashboard/agents" onClick={() => setOpenMobile(false)}>
+              <div
+                className="rounded-xl border border-amber-500/20 bg-[#FAF6EC] dark:bg-muted/60 px-3 py-2 space-y-1.5 cursor-pointer hover:border-amber-500/40 transition-colors"
+                data-testid="sidebar-budget-meter"
+              >
+                <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                  <span className="font-medium">This month</span>
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                    ${remainingDollars.toFixed(2)} left
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    <Zap className="h-3 w-3" />
+                  </span>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="text-[11px] font-semibold text-foreground leading-none">
+                      AI cap: ${spendDollars.toFixed(2)} / ${budgetDollars.toFixed(0)}
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
+                        style={{ width: `${Math.max(spendDollars > 0 ? 5 : 0, spendPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Link>
+          )}
+
+          {/* User Profile Row */}
+          <div className="flex items-center gap-2 px-0.5">
+            <Avatar className="h-7 w-7 border border-border shrink-0">
+              {user?.profileImageUrl && <AvatarImage src={user.profileImageUrl} alt={displayName} />}
+              <AvatarFallback className="text-[11px] font-bold bg-[#F5E642]/35 text-[#141416]">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0 leading-tight">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold truncate" data-testid="text-username">
+                  {displayName}
+                </span>
+                <Badge className={`text-[9px] px-1.5 py-0 border-0 gap-0.5 shrink-0 ${TIER_BADGE_STYLES[tier]}`} data-testid="badge-plan-tier">
+                  {tier === "max" ? <Crown className="h-2 w-2" /> : null}
+                  {isOnTrial ? "TRIAL" : tier.toUpperCase()}
+                </Badge>
+              </div>
+              {displayEmail && (
+                <span className="text-[10.5px] text-muted-foreground truncate block">
+                  {displayEmail}
+                </span>
+              )}
+            </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 shrink-0"
+              onClick={() => logout()}
+              data-testid="button-logout"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          {/* Slim Dark / Calm Toggle Pills */}
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              data-testid="button-toggle-dark"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-1 text-[11px] font-semibold transition-all ${
+                theme === "dark"
+                  ? "border-foreground/30 bg-card text-foreground shadow-2xs"
+                  : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {theme === "dark" ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
+              <span>{theme === "dark" ? "Paper" : "Dark"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCalm}
+              data-testid="button-toggle-calm"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-1 text-[11px] font-semibold transition-all ${
+                calm
+                  ? "border-foreground/30 bg-card text-foreground shadow-2xs"
+                  : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Wind className="h-3 w-3" />
+              <span>Calm</span>
+            </button>
+          </div>
+        </SidebarFooter>
+      </Sidebar>
+
+      <CreateStoreDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+    </>
   );
 }
 
@@ -383,7 +510,7 @@ export function CreateStoreDialog({ open, onClose }: { open: boolean; onClose: (
     onSuccess: (store: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       fireConfetti();
-      toast({ title: "Your store is live!", description: `"${name}" is ready to conquer the world.` });
+      toast({ title: "Your store is live!", description: `"${name}" is ready to grow its economy.` });
       if (store?.id) {
         setActiveStoreId(store.id);
       }
