@@ -31,8 +31,10 @@ const isImage = (file: File) => /^image\/(png|jpe?g|webp|gif|avif)$/i.test(file.
 async function loadPdf(file: File): Promise<LoadedSource> {
   // Loaded only when a PDF is dropped: it is a large library.
   const [pdfjs, worker] = await Promise.all([
-    import("pdfjs-dist"),
-    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    // The "legacy" build carries its own polyfills, so it also runs on
+    // browsers a year or two old. The default build does not.
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 

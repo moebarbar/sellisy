@@ -58,7 +58,8 @@ type SuccessData = {
     totalCents: number;
     status: string;
   };
-  downloadToken: string;
+  downloadToken: string | null;
+  licenseKeys?: { title: string; key: string }[];
   store?: { name: string; slug: string; accentColor?: string | null; logoUrl?: string | null } | null;
   items?: { title: string; priceCents: number }[];
   fileCount?: number;
@@ -260,6 +261,21 @@ export default function CheckoutSuccessPage() {
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {data.licenseKeys && data.licenseKeys.length > 0 && (
+                <div className="w-full mb-6 text-left" data-testid="section-license-keys">
+                  <span className="text-sm font-medium">{data.licenseKeys.length === 1 ? "Your licence key" : "Your licence keys"}</span>
+                  <div className="space-y-2 mt-3">
+                    {data.licenseKeys.map((k, i) => (
+                      <div key={i} className="px-3 py-2 rounded-md bg-muted/50">
+                        {data.licenseKeys!.length > 1 && <p className="text-xs text-muted-foreground mb-1">{k.title}</p>}
+                        <code className="text-sm font-mono break-all select-all" data-testid={`text-license-key-${i}`}>{k.key}</code>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-2">Keep this private. You can find it again under your purchases.</p>
                 </div>
               )}
 

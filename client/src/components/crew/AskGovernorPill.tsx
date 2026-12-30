@@ -126,7 +126,7 @@ export function AskGovernorPill({
                 </div>
                 <div className="flex flex-col gap-2">
                   <a
-                    href="/auth"
+                    href="/auth?mode=signup"
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#141416] text-[#F5E642] px-4 py-2.5 text-xs font-bold hover:opacity-95 transition-opacity"
                   >
                     <Sparkles className="h-3.5 w-3.5" />

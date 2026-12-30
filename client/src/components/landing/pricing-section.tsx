@@ -64,7 +64,7 @@ function SubscribeModal({ plan, onClose }: { plan: PlanKey; onClose: () => void 
     sessionStorage.setItem("pendingPlan", plan);
     // The renewal terms were shown and accepted here, before sign-up.
     sessionStorage.setItem("pendingPlanConsent", "1");
-    window.location.href = "/auth";
+    window.location.href = "/auth?mode=signup";
   };
 
   return (

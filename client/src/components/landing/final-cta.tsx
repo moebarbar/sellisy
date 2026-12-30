@@ -52,7 +52,7 @@ export function FinalCTA() {
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <a
-            href="/auth"
+            href="/auth?mode=signup"
             className="inline-flex items-center gap-2 rounded-full bg-[#F5E642] text-[#141416] px-8 py-4 text-sm sm:text-base font-bold shadow-lg hover:brightness-105 transition-all"
             data-testid="button-final-cta"
           >

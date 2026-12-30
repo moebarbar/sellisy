@@ -182,7 +182,9 @@ Recommended anyway: restrict the server's firewall for ports 80/443 to Cloudflar
 | `TRUST_PROXY_HOPS` | No | How many proxies of your own sit directly in front of the app. Default `1` (Coolify's proxy). Cloudflare is detected automatically and is not counted. |
 | `PLATFORM_AI_DAILY_LIMIT_USD` | No | Safety breaker: when a server instance has spent this much on AI in one UTC day, all AI features pause until midnight. Default `50`. |
 
-Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`, `0034_customer_touches.sql`, `0035_social.sql`.
+Migrations to apply, in order: `0030_agents.sql`, `0031_marketing_opt_outs.sql`, `0032_review_replies.sql`, `0033_sublevels.sql`, `0034_customer_touches.sql`, `0035_social.sql`, `0036_license_keys.sql`.
+
+`0036_license_keys.sql` adds licence keys in two tables of their own. Until it is applied the rest of the app runs unchanged and the licence key switch on a product shows as not available.
 
 ## Finder agent: AI images and Pinterest (added December 2026)
 

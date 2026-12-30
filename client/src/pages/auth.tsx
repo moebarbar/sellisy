@@ -185,7 +185,10 @@ export default function AuthPage() {
   const [, navigate] = useLocation();
   const { isLoaded, isSignedIn } = useUser();
   const { toast } = useToast();
-  const [mode, setMode] = useState<Mode>("sign-in");
+  const [mode, setMode] = useState<Mode>(() =>
+    // Links that say "start" or "create" land on Create Account; plain /auth stays Sign In.
+    params.get("mode") === "signup" && !subscribed ? "sign-up" : "sign-in",
+  );
   // COPPA: Clerk's sign-up form is only shown after the neutral age screen.
   const [signupAge, setSignupAge] = useState<AgeAttestation | null>(() => getStoredAgeAttestation());
   usePageMeta({ title: "Sign in to Sellisy", noindex: true });
@@ -337,7 +340,7 @@ export default function AuthPage() {
           {mode === "sign-in" ? (
             <SignIn
               routing="hash"
-              signUpUrl="/auth"
+              signUpUrl="/auth?mode=signup"
               forceRedirectUrl="/dashboard"
               appearance={clerkAppearance}
             />

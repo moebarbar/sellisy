@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { orderGrantsAccess } from "@shared/download-token";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { storage } from "../storage";
@@ -43,6 +44,11 @@ async function validateDownloadAccess(token: string, productId: string): Promise
   if (!dt) return { ok: false, status: 404, message: "Invalid token" };
   if (dt.revokedAt) return { ok: false, status: 410, message: "Access revoked" };
   if (new Date() > dt.expiresAt) return { ok: false, status: 410, message: "Token expired" };
+
+  const order = await storage.getOrderById(dt.orderId);
+  if (!order || !orderGrantsAccess(order.status)) {
+    return { ok: false, status: 403, message: "This order has not been paid for, or it was refunded." };
+  }
 
   const items = await storage.getOrderItemsByOrder(dt.orderId);
   const hasProduct = items.some((it) => it.productId === productId);

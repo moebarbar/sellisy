@@ -79,7 +79,7 @@ This claim is only true if every product, own or library, gets its material auto
 
 ## What is missing or broken today
 
-1. **The front-page box forgets its answer.** "What do you sell?" saves what the visitor types, and nothing reads it.
+1. **Fixed on 2026-12-29:** the front-page "What do you sell?" answer was saved and never read. The store launcher now starts from it.
 2. **No chat exists anywhere.** The floating "Ask Governor" button shows fixed text.
 3. **No product has marketing material.** Nothing is made until the Pinterest agent runs.
 4. **Colour choice is one accent colour.** There are no palettes and no font choice.
@@ -87,9 +87,9 @@ This claim is only true if every product, own or library, gets its material auto
 6. **Library products carry no licence record.** Nothing in the data says what rights Sellisy holds.
 7. **Sellers cannot change a library product's pictures or file.** Every seller's copy looks the same.
 8. **Pins use the library's title and price, not the seller's own.**
-9. **Sign-up opens on "Sign in"**, including from the front page button.
+9. **Fixed on 2026-12-29:** sign-up opened on "Sign in". Buttons that say start or create now open Create Account.
 10. **The pricing page disagrees with the product:** "7 storefront themes" (there are 16), "150 imports" (no such limit exists), "Unlimited storefronts" (the limit is 10).
-11. **The welcome email is never sent.**
+11. **Fixed on 2026-12-29:** the welcome email was never sent. It now goes out when a new account is created.
 12. **Fixed on 2026-12-28:** Starter-plan sellers could not add their own products to a store, and a seller could add another seller's product to theirs.
 
 ## The flow

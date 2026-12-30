@@ -122,6 +122,9 @@ async function provisionLocalUser(clerkUserId: string): Promise<LocalUser> {
         e => e.id === clerkUser.primaryEmailAddressId,
       )?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress ?? null;
 
+      // A row that already has this email is an older account being re-linked,
+      // not a new seller, so it gets no welcome.
+      const isNewAccount = !primaryEmail || !(await authStorage.getUserByEmail(primaryEmail));
       const user = await authStorage.upsertUserByClerkId({
         clerkUserId,
         email: primaryEmail,
@@ -129,6 +132,12 @@ async function provisionLocalUser(clerkUserId: string): Promise<LocalUser> {
         lastName: clerkUser.lastName ?? null,
         profileImageUrl: clerkUser.imageUrl ?? null,
       });
+      if (isNewAccount && primaryEmail) {
+        // Not awaited: a slow or failing mail provider must not block sign-in.
+        void import("../../emails")
+          .then((m) => m.sendWelcomeEmail({ email: primaryEmail, firstName: clerkUser.firstName ?? "there" }))
+          .catch((err) => console.error("Failed to send welcome email:", err));
+      }
       userCache.set(clerkUserId, { user, at: Date.now() });
       return user;
     } finally {

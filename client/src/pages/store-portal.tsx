@@ -59,6 +59,7 @@ type OrderItem = {
   deliveryInstructions: string | null;
   accessUrl: string | null;
   redemptionCode: string | null;
+  licenseKey?: string | null;
   description: string | null;
 };
 
@@ -509,8 +510,32 @@ function PortalOrderDetail({ store, theme, orderId, basePath }: {
                     </div>
                   </div>
 
-                  {(item.deliveryInstructions || item.accessUrl || item.redemptionCode || item.hasFiles) && (
+                  {(item.deliveryInstructions || item.accessUrl || item.redemptionCode || item.licenseKey || item.hasFiles) && (
                     <div className={`border-t px-4 py-4 space-y-4 ${theme.borderColor}`}>
+                      {item.licenseKey && (
+                        <div className="space-y-2">
+                          <p className={`text-xs font-medium uppercase tracking-wider ${theme.textMuted}`}>Your licence key</p>
+                          <div className={`flex items-center gap-2 p-3 rounded-md border ${theme.isNeon ? "bg-[#0a0a0f] border-[#2a2a3a]" : "bg-[#f5f3ee] border-[#e0ddd5]"}`}>
+                            <code className={`flex-1 text-sm font-mono break-all ${theme.text}`} data-testid={`text-license-key-${item.id}`}>
+                              {item.licenseKey}
+                            </code>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(item.licenseKey!);
+                                setCopiedCode(`lic-${item.id}`);
+                                setTimeout(() => setCopiedCode(null), 2000);
+                                toast({ title: "Licence key copied" });
+                              }}
+                              className={`inline-flex items-center justify-center h-8 w-8 rounded-md ${theme.btnGhost}`}
+                              data-testid={`button-copy-license-key-${item.id}`}
+                              aria-label="Copy licence key"
+                            >
+                              {copiedCode === `lic-${item.id}` ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                            </button>
+                          </div>
+                          <p className={`text-xs ${theme.textMuted}`}>This key is yours alone. Keep it private.</p>
+                        </div>
+                      )}
                       {item.redemptionCode && (
                         <div className="space-y-2">
                           <p className={`text-xs font-medium uppercase tracking-wider ${theme.textMuted}`}>Redemption Code</p>

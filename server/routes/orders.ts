@@ -6,6 +6,7 @@
 // Mounted in registerRoutes as: app.use(ordersRouter)
 
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { licenseKeyForItem } from "../lib/license-keys";
 import { z } from "zod";
 import { randomBytes } from "crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -45,7 +46,7 @@ import { applyCouponDiscount, type CouponDiscountType } from "@shared/coupon";
 import { safeFetch } from "../lib/safe-url";
 import { signedDownloadUrlFor } from "../r2Storage";
 import { getAppUrl, getCustomerFromCookie, getUserId, hashToken } from "./_helpers";
-import { downloadTokenGate } from "@shared/download-token";
+import { downloadTokenGate, orderGrantsAccess } from "@shared/download-token";
 import { refuseIfUnderAge } from "../lib/age-gate";
 
 export const ordersRouter = Router();
@@ -832,16 +833,20 @@ ordersRouter.get("/api/checkout/success/:identifier", async (req, res) => {
     }
   }
 
-  const existingTokens = await db.select().from(downloadTokens).where(eq(downloadTokens.orderId, order.id));
-  let tokenHash: string;
-
-  if (existingTokens.length > 0 && new Date() < existingTokens[0].expiresAt) {
-    tokenHash = existingTokens[0].tokenHash;
-  } else {
-    const hash = randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const token = await storage.createDownloadToken({ orderId: order.id, tokenHash: hash, expiresAt });
-    tokenHash = token.tokenHash;
+  // A download link is made only once the order is paid. This page is also
+  // polled while a payment is still pending, and anyone can start a checkout.
+  let tokenHash: string | null = null;
+  if (orderGrantsAccess(order.status)) {
+    const existingTokens = await db.select().from(downloadTokens).where(eq(downloadTokens.orderId, order.id));
+    const live = existingTokens.find((t) => !t.revokedAt && new Date() < t.expiresAt);
+    if (live) {
+      tokenHash = live.tokenHash;
+    } else {
+      const hash = randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const token = await storage.createDownloadToken({ orderId: order.id, tokenHash: hash, expiresAt });
+      tokenHash = token.tokenHash;
+    }
   }
 
   const store = await storage.getStoreById(order.storeId);
@@ -862,6 +867,23 @@ ordersRouter.get("/api/checkout/success/:identifier", async (req, res) => {
     title: storeProducts[idx]?.customTitle || i.product.title,
     priceCents: i.priceCents,
   }));
+
+  // The buyer's own licence keys, for products that issue them. Only for a
+  // paid order: licenseKeyForItem returns null otherwise.
+  const licenseKeyList: { title: string; key: string }[] = [];
+  for (let idx = 0; idx < items.length; idx++) {
+    const key = await licenseKeyForItem({
+      orderItemId: items[idx].id,
+      orderId: order.id,
+      productId: items[idx].productId,
+      storeId: order.storeId,
+      orderStatus: order.status,
+    }).catch((err) => {
+      console.error("[licenses] key lookup failed:", err?.message);
+      return null;
+    });
+    if (key) licenseKeyList.push({ title: emailItems[idx].title, key });
+  }
 
   // Resolve upsell from the first item that has one configured
   let upsellProduct = null;
@@ -893,6 +915,7 @@ ordersRouter.get("/api/checkout/success/:identifier", async (req, res) => {
       status: order.status,
     },
     downloadToken: tokenHash,
+    licenseKeys: licenseKeyList,
     store: store ? { name: store.name, slug: store.slug, accentColor: store.accentColor, logoUrl: store.logoUrl } : null,
     items: emailItems,
     fileCount,
@@ -1319,7 +1342,7 @@ ordersRouter.post("/api/customer/subscriptions/:id/cancel", isCustomerAuthentica
 ordersRouter.get("/api/customer/purchase/:orderId", isCustomerAuthenticated, async (req, res) => {
   const customerId = (req as any).customerId;
   const order = await storage.getOrderById(req.params.orderId as string);
-  if (!order || order.customerId !== customerId) {
+  if (!order || order.customerId !== customerId || !orderGrantsAccess(order.status)) {
     return res.status(404).json({ message: "Order not found" });
   }
 
@@ -1352,6 +1375,17 @@ ordersRouter.get("/api/customer/purchase/:orderId", isCustomerAuthenticated, asy
         deliveryInstructions: sp?.customDeliveryInstructions || item.product.deliveryInstructions || null,
         accessUrl: resolvedAccessUrl,
         redemptionCode: sp?.customRedemptionCode || item.product.redemptionCode || null,
+        // This buyer's own key, made on first view. Null unless the seller turned keys on.
+        licenseKey: await licenseKeyForItem({
+          orderItemId: item.id,
+          orderId: order.id,
+          productId: item.productId,
+          storeId: order.storeId,
+          orderStatus: order.status,
+        }).catch((err) => {
+          console.error("[licenses] key lookup failed:", err?.message);
+          return null;
+        }),
         description: sp?.customDescription || item.product.description || null,
       };
     })
@@ -1426,6 +1460,10 @@ ordersRouter.get("/api/download/:token", async (req, res) => {
 
   const order = await storage.getOrderById(downloadToken!.orderId);
   if (!order) return res.status(404).json({ message: "Order not found" });
+  // The link alone is not proof of payment.
+  if (!orderGrantsAccess(order.status)) {
+    return res.status(403).json({ message: "This order has not been paid for, or it was refunded." });
+  }
 
   // Subscription orders: files stay available only while the subscription
   // is live (lazy re-verified against Stripe inside the check).

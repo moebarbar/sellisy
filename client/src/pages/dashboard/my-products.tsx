@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { LicenseKeySetting } from "@/components/dashboard/license-key-setting";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
@@ -703,18 +704,29 @@ function ProductFormDialog({
   };
 
   // From the mockup maker: upload the chosen pictures and add them like any others.
-  const addImageFiles = async (files: File[]) => {
+  // Returns how many pictures were actually stored, so the caller never
+  // reports success for an upload that failed.
+  const addImageFiles = async (files: File[]): Promise<number> => {
     setImageUploading(true);
+    let added = 0;
     try {
       for (const file of files) {
         const result = await uploadFile(file);
-        if (result) setImages((prev) => [...prev, { url: result.objectPath, isPrimary: prev.length === 0 }]);
+        if (!result) continue;
+        added++;
+        setImages((prev) => [...prev, { url: result.objectPath, isPrimary: prev.length === 0 }]);
       }
-    } catch {
-      toast({ title: "Image upload failed", variant: "destructive" });
     } finally {
       setImageUploading(false);
     }
+    if (added < files.length) {
+      toast({
+        title: added === 0 ? "The pictures could not be uploaded" : `${files.length - added} of ${files.length} pictures could not be uploaded`,
+        description: "Check your connection and try again.",
+        variant: "destructive",
+      });
+    }
+    return added;
   };
 
   const applyListing = (listing: DraftListing) => {
@@ -730,13 +742,13 @@ function ProductFormDialog({
     setFileUploading(true);
     try {
       const result = await uploadFile(file, "deliverable");
-      if (result) {
-        setFileDelivery("upload");
-        setFileUrl(result.objectPath);
-        toast({ title: "Set as the file buyers download" });
+      if (!result) {
+        toast({ title: `${file.name} could not be uploaded`, description: "Check your connection and try again.", variant: "destructive" });
+        return;
       }
-    } catch {
-      toast({ title: "File upload failed", variant: "destructive" });
+      setFileDelivery("upload");
+      setFileUrl(result.objectPath);
+      toast({ title: "Set as the file buyers download" });
     } finally {
       setFileUploading(false);
     }
@@ -764,9 +776,8 @@ function ProductFormDialog({
     setFileUploading(true);
     try {
       const result = await uploadFile(file, "deliverable");
-      if (result) {
-        setFileUrl(result.objectPath);
-      }
+      if (!result) throw new Error("upload failed");
+      setFileUrl(result.objectPath);
     } catch {
       toast({ title: "File upload failed", variant: "destructive" });
     } finally {
@@ -1193,6 +1204,14 @@ function ProductFormDialog({
             </div>
           </div>
 
+          {mode === "edit" && product ? (
+            <LicenseKeySetting productId={product.id} />
+          ) : (
+            <p className="text-xs text-muted-foreground" data-testid="text-license-keys-after-create">
+              Selling software, a template or code? After you create the product, open it again to turn on a licence key for each buyer.
+            </p>
+          )}
+
           {productType === "software" && (
             <div className="space-y-2">
               <Label htmlFor="redemptionCode">Redemption Code</Label>
@@ -1204,7 +1223,7 @@ function ProductFormDialog({
                 data-testid="input-redemption-code"
               />
               <p className="text-xs text-muted-foreground">
-                Code that buyers will use to activate the software deal
+                One code shared by every buyer, for a deal you redeem elsewhere. For a separate key per buyer, use Licence keys above.
               </p>
             </div>
           )}
@@ -1286,7 +1305,7 @@ function ProductFormDialog({
 
           <div className="space-y-2">
             <Label>Product Images</Label>
-            <p className="text-xs text-muted-foreground">Best practice: use square images at 512x512 pixels for consistent display</p>
+            <p className="text-xs text-muted-foreground">Square pictures work best, 1200 × 1200 pixels. The first picture is the cover.</p>
             {images.length > 0 && (
               <div className="grid grid-cols-4 gap-2" data-testid="grid-product-images">
                 {images.map((img, index) => (

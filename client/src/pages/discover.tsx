@@ -755,7 +755,7 @@ function EmptyState() {
         Be one of the first creators to list on Sellisy. Set up your store in five minutes.
       </p>
       <a
-        href="/auth"
+        href="/auth?mode=signup"
         className="cta-mono"
         data-testid="discover-empty-cta"
         style={{

@@ -17,7 +17,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { eq, sql } from "drizzle-orm";
 import * as schema from "@shared/schema";
-import { socialAccounts, socialPosts } from "@shared/schema";
+import { socialAccounts, socialPosts, licenseKeys, orders as ordersTable } from "@shared/schema";
+import { checkLicenseKey, licenseKeyForItem, licenseKeysEnabled, LICENSE_KEY_PATTERN, listLicenseKeys, revokeLicenseKey, setLicenseKeysEnabled } from "../server/lib/license-keys";
 import { accessTokenFor, closePinDraft, createPinDraft, getPinDraft, getPinnableProduct, getPinterestAccount, MAX_PER_WEEK, PIN_TRIGGER, planPins, publishPin, savePinterestConnection } from "../server/social/pins";
 import { agentActions, agentRuns, agents, customerTouches, sublevelProgress, sublevels, storeMessages, marketingOptOuts } from "@shared/schema";
 import { planTouches, TRIGGER } from "../server/agents/lifecycle";
@@ -32,7 +33,7 @@ import { getProgress, markCompleted, reserveAiCall, settleSpend, refundPlayerCal
 import { isMarketingOptedOut, recordMarketingOptOut } from "../server/lib/marketing-email";
 import { _resetPlatformSpend } from "../server/lib/ai-limits";
 
-const MIGRATIONS = ["0030_agents.sql", "0031_marketing_opt_outs.sql", "0032_review_replies.sql", "0033_sublevels.sql", "0034_customer_touches.sql", "0035_social.sql"];
+const MIGRATIONS = ["0030_agents.sql", "0031_marketing_opt_outs.sql", "0032_review_replies.sql", "0033_sublevels.sql", "0034_customer_touches.sql", "0035_social.sql", "0036_license_keys.sql"];
 
 beforeAll(async () => {
   const pg = new PGlite();
@@ -664,5 +665,98 @@ describe("finder agent: Pinterest pins (real DB)", () => {
     emit.mockClear();
     expect(await planPins(storeId, 2, new Date(), emit)).toEqual({ planned: 0, reason: "weekly_limit" });
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("licence keys (real DB)", () => {
+  let n = 0;
+  async function purchase(status: "PENDING" | "COMPLETED" | "REFUNDED" | "PARTIALLY_REFUNDED" = "COMPLETED", productId = "lic_prod") {
+    await h.db.execute(sql`INSERT INTO products (id, title) VALUES (${productId}, 'Starter Kit') ON CONFLICT DO NOTHING`);
+    const [order] = await h.db.insert(ordersTable).values({ storeId: "lic_store", buyerEmail: `buyer${++n}@x.co`, status }).returning();
+    return { orderItemId: `lic_item_${n}`, orderId: order.id, productId, storeId: "lic_store", orderStatus: status as string };
+  }
+
+  it("issues nothing until the seller turns keys on", async () => {
+    const item = await purchase("COMPLETED", "lic_off");
+    expect(await licenseKeysEnabled("lic_off")).toBe(false);
+    expect(await licenseKeyForItem(item)).toBeNull();
+  });
+
+  it("gives each purchase its own key, and the same key every time it is asked for", async () => {
+    await setLicenseKeysEnabled("lic_prod", true);
+    const a = await purchase();
+    const b = await purchase();
+    const keyA = await licenseKeyForItem(a);
+    const keyB = await licenseKeyForItem(b);
+    expect(keyA).toMatch(LICENSE_KEY_PATTERN);
+    expect(keyB).toMatch(LICENSE_KEY_PATTERN);
+    expect(keyA).not.toBe(keyB);
+    expect(await licenseKeyForItem(a)).toBe(keyA);
+  });
+
+  it("two requests at once for the same purchase still end with one key", async () => {
+    const item = await purchase();
+    const [k1, k2] = await Promise.all([licenseKeyForItem(item), licenseKeyForItem(item)]);
+    expect(k1).toBe(k2);
+    const rows = await h.db.select().from(licenseKeys).where(eq(licenseKeys.orderItemId, item.orderItemId));
+    expect(rows).toHaveLength(1);
+  });
+
+  it("never issues a key for an order that was not paid", async () => {
+    expect(await licenseKeyForItem(await purchase("PENDING"))).toBeNull();
+    expect(await licenseKeyForItem(await purchase("REFUNDED"))).toBeNull();
+  });
+
+  it("a good key checks as valid, in any spelling, and the check is counted", async () => {
+    const item = await purchase();
+    const key = (await licenseKeyForItem(item))!;
+    expect(await checkLicenseKey(key)).toMatchObject({ valid: true, productId: "lic_prod", productTitle: "Starter Kit" });
+    expect(await checkLicenseKey(` ${key.toLowerCase().replace(/-/g, " ")} `, "lic_prod")).toMatchObject({ valid: true });
+    const [row] = await h.db.select().from(licenseKeys).where(eq(licenseKeys.licenseKey, key));
+    expect(row.checkCount).toBe(2);
+    expect(row.lastCheckedAt).toBeInstanceOf(Date);
+  });
+
+  it("a check never returns the buyer", async () => {
+    const key = (await licenseKeyForItem(await purchase()))!;
+    expect(JSON.stringify(await checkLicenseKey(key))).not.toContain("@");
+  });
+
+  it("refuses unknown keys, keys for another product, and garbage", async () => {
+    const key = (await licenseKeyForItem(await purchase()))!;
+    expect(await checkLicenseKey("AAAAA-BBBBB-CCCCC-DDDDD-EEEEE")).toEqual({ valid: false, reason: "not_found" });
+    expect(await checkLicenseKey(key, "some_other_product")).toEqual({ valid: false, reason: "wrong_product" });
+    expect(await checkLicenseKey("'; DROP TABLE license_keys; --")).toEqual({ valid: false, reason: "not_found" });
+    expect(await checkLicenseKey(undefined)).toEqual({ valid: false, reason: "not_found" });
+  });
+
+  it("a refund ends the key without any other step", async () => {
+    const item = await purchase();
+    const key = (await licenseKeyForItem(item))!;
+    await h.db.update(ordersTable).set({ status: "REFUNDED" }).where(eq(ordersTable.id, item.orderId));
+    expect(await checkLicenseKey(key)).toEqual({ valid: false, reason: "refunded" });
+    await h.db.update(ordersTable).set({ status: "PARTIALLY_REFUNDED" }).where(eq(ordersTable.id, item.orderId));
+    expect(await checkLicenseKey(key)).toMatchObject({ valid: true });
+  });
+
+  it("the seller can revoke one key, only on their own product, and only once", async () => {
+    const item = await purchase();
+    const key = (await licenseKeyForItem(item))!;
+    const [row] = await h.db.select().from(licenseKeys).where(eq(licenseKeys.licenseKey, key));
+    expect(await revokeLicenseKey(row.id, "someone_elses_product")).toBe(false);
+    expect(await revokeLicenseKey(row.id, "lic_prod")).toBe(true);
+    expect(await revokeLicenseKey(row.id, "lic_prod")).toBe(false);
+    expect(await checkLicenseKey(key)).toEqual({ valid: false, reason: "revoked" });
+    expect(await licenseKeyForItem(item)).toBeNull();
+  });
+
+  it("keys already handed out stay with their buyers when the seller turns keys off", async () => {
+    await setLicenseKeysEnabled("lic_keep", true);
+    const item = await purchase("COMPLETED", "lic_keep");
+    const key = await licenseKeyForItem(item);
+    await setLicenseKeysEnabled("lic_keep", false);
+    expect(await licenseKeyForItem(item)).toBe(key);
+    expect(await licenseKeyForItem(await purchase("COMPLETED", "lic_keep"))).toBeNull();
+    expect((await listLicenseKeys("lic_keep")).map((k) => k.licenseKey)).toEqual([key]);
   });
 });

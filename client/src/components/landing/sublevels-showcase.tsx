@@ -68,7 +68,7 @@ export function SublevelsShowcase() {
 
             <div className="flex flex-wrap gap-3 pt-1">
               <a
-                href="/auth"
+                href="/auth?mode=signup"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F5E642] text-[#141416] px-6 py-3 text-sm font-bold hover:brightness-105 transition-all"
               >
                 Build your first Sublevel

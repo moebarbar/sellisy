@@ -237,7 +237,7 @@ function InlineStoreCreation() {
     onSuccess: (store: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/stores"] });
       fireConfetti();
-      toast({ title: "Your store is live!", description: `"${name}" is ready to grow its economy.` });
+      toast({ title: "Store created", description: `"${name}" is ready. Add a product to open it to buyers.` });
       if (store?.id) setActiveStoreId(store.id);
       setName("");
       setSlug("");
@@ -376,7 +376,7 @@ function LaunchChecklist({
   const hasPayments = !!(activeStore?.stripePublishableKey || activeStore?.paypalClientId);
 
   const items = [
-    { id: "products", label: "Add your first product or Sublevel", done: hasProducts, href: "/dashboard/sublevels", icon: Layers3 },
+    { id: "products", label: "Add your first product or Sublevel", done: hasProducts, href: "/dashboard/my-products", icon: Layers3 },
     { id: "publish", label: "Publish to your storefront", done: hasPublished, href: "/dashboard/products", icon: Package },
     { id: "payments", label: "Connect Stripe or PayPal (keep 100%)", done: hasPayments, href: "/dashboard/settings", icon: CreditCard },
     { id: "theme", label: "Customize your storefront look", done: hasCustomization, href: "/dashboard/settings", icon: Palette },

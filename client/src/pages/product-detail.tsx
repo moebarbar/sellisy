@@ -416,7 +416,7 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
             <div className="mb-8 pdp-fade-in">
               <div className="pdp-image-container relative">
                 <div className="aspect-square w-full">
-                  <ProtectedImage protected={!store.allowImageDownload} src={currentImage} alt={product.title} className="w-full h-full object-cover" loading="lazy" data-testid="img-product-main" />
+                  <ProtectedImage protected={!store.allowImageDownload} src={currentImage} alt={product.title} className="w-full h-full object-contain" loading="lazy" data-testid="img-product-main" />
                 </div>
                 {hasDiscount && (
                   <div className="absolute top-4 right-4 z-10">
@@ -509,6 +509,12 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
                 <h1 className="pdp-title-gradient text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight mb-3" data-testid="text-product-title">
                   {product.title}
                 </h1>
+
+                {product.tagline && (
+                  <p className="text-lg sm:text-xl leading-snug mb-3" style={{ color: c.textSec }} data-testid="text-product-tagline">
+                    {product.tagline}
+                  </p>
+                )}
 
                 <a href={basePath || "/"} className="inline-flex items-center gap-2 transition-colors text-sm" style={{ color: c.textTer }} data-testid="link-store-name">
                   <Sparkles className="h-3 w-3" />
@@ -662,6 +668,36 @@ export default function ProductDetailPage({ params: propParams }: { params?: { s
                         </div>
                       ))}
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {!isSoftware && ((product.highlights?.length ?? 0) > 0 || product.version || product.fileSize) && (
+                <div className="pdp-fade-in pdp-fade-in-d2">
+                  <div className="pdp-card p-6" data-testid="card-whats-included">
+                    {(product.highlights?.length ?? 0) > 0 && (
+                      <>
+                        <h3 className="text-lg font-bold mb-4" style={{ color: c.text }}>What's included</h3>
+                        <ul className="space-y-2.5">
+                          {product.highlights!.map((hl, i) => (
+                            <li key={i} className="flex items-start gap-3" data-testid={`text-included-${i}`}>
+                              <Check className="h-4 w-4 mt-1 flex-shrink-0" style={{ color: c.accent }} />
+                              <span className="text-sm sm:text-base leading-relaxed" style={{ color: c.textSec }}>{hl}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {(product.version || product.fileSize) && (
+                      <div
+                        className={`flex flex-wrap gap-x-6 gap-y-1 text-sm ${(product.highlights?.length ?? 0) > 0 ? "mt-5 pt-4" : ""}`}
+                        style={{ color: c.textTer, borderTop: (product.highlights?.length ?? 0) > 0 ? `1px solid ${c.accent}20` : undefined }}
+                        data-testid="text-product-facts"
+                      >
+                        {product.version && <span>Version {product.version}</span>}
+                        {product.fileSize && <span>File size {product.fileSize}</span>}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

@@ -6,6 +6,7 @@
 // Mounted in registerRoutes as: app.use(kbBlogRouter)
 
 import { Router } from "express";
+import { orderGrantsAccess } from "@shared/download-token";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 
@@ -23,6 +24,8 @@ async function tokenGrantsProduct(accessToken: string | undefined, productId: st
   if (!accessToken || !productId) return false;
   const dl = await db.select().from(downloadTokens).where(eq(downloadTokens.tokenHash, accessToken)).then((r) => r[0]);
   if (!dl || dl.revokedAt || (dl.expiresAt && dl.expiresAt <= new Date())) return false;
+  const order = await storage.getOrderById(dl.orderId);
+  if (!order || !orderGrantsAccess(order.status)) return false;
   const items = await storage.getOrderItemsByOrder(dl.orderId);
   return items.some((it) => it.productId === productId);
 }

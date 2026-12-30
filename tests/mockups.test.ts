@@ -125,9 +125,11 @@ describe("the listing writer", () => {
   });
 
   it("rejects a listing that is missing parts, and falls back to a safe product type", () => {
-    expect(() => validateListing({ ...good, highlights: ["only one"] })).toThrow();
+    expect(() => validateListing({ ...good, highlights: [] })).toThrow();
     expect(() => validateListing({ title: "x" })).toThrow();
-    expect(() => validateListing({ ...good, tags: ["Budget", "budget", "BUDGET"] })).toThrow();
+    expect(() => validateListing({ ...good, tags: [] })).toThrow();
+    // A thin product may honestly have one highlight and one tag.
+    expect(validateListing({ ...good, highlights: ["only one"], tags: ["Budget", "budget", "BUDGET"] })).toMatchObject({ highlights: ["only one"], tags: ["budget"] });
     expect(validateListing({ ...good, tags: ["a1", "b2", "c3"], productType: "software" }).productType).toBe("digital");
   });
 

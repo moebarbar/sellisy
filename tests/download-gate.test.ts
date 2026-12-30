@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { downloadTokenGate } from "../shared/download-token";
+import { downloadTokenGate, orderGrantsAccess } from "../shared/download-token";
 
 // The gate that protects paid deliverables: a refunded buyer's token is
 // revoked, an old token expires, and an unknown token 404s. This is the exact
@@ -40,5 +40,20 @@ describe("downloadTokenGate", () => {
     const now = new Date("2026-07-25T00:00:00Z");
     // now > expiresAt is false at equality → not expired
     expect(downloadTokenGate({ revokedAt: null, expiresAt: now }, now)).toBeNull();
+  });
+});
+
+// A link is not proof of payment. Anyone can start a checkout and learn the
+// order's id, so every place that makes or honours a link asks this first.
+describe("orderGrantsAccess", () => {
+  it("grants access only to paid orders", () => {
+    expect(orderGrantsAccess("COMPLETED")).toBe(true);
+    expect(orderGrantsAccess("PARTIALLY_REFUNDED")).toBe(true);
+  });
+
+  it("refuses an order that was started but never paid, failed, or was refunded", () => {
+    for (const status of ["PENDING", "FAILED", "REFUNDED", "", "completed", null, undefined]) {
+      expect(orderGrantsAccess(status)).toBe(false);
+    }
   });
 });

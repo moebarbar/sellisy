@@ -51,7 +51,14 @@ const LAUNCH_STORAGE_KEY = "sellisy_ai_launch_id";
 
 export function AiLaunchWizard({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { setActiveStoreId } = useActiveStore();
-  const [prompt, setPrompt] = useState("");
+  // Start from what the visitor typed into "What do you sell?" on the front page.
+  const [prompt, setPrompt] = useState(() => {
+    try {
+      return sessionStorage.getItem("sellisy_onboarding_niche") ?? "";
+    } catch {
+      return "";
+    }
+  });
   // Restore an in-flight launch across refreshes/remounts — this is what
   // makes the "we'll pick up where we left off" promise true.
   const [launchId, setLaunchId] = useState<string | null>(() => {

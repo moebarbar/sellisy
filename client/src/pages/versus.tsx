@@ -323,7 +323,7 @@ function VersusPageInner({ competitor }: { competitor: Competitor }) {
 
         <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
           <a
-            href="/auth"
+            href="/auth?mode=signup"
             data-testid="vs-cta-primary"
             style={{
               padding: "14px 28px",

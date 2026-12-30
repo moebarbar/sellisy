@@ -30,7 +30,8 @@ export function MockupMaker({
   disabled,
 }: {
   /** Upload these pictures and add them to the product. */
-  onAddImages: (files: File[]) => Promise<void>;
+  /** Resolves to how many of the pictures were actually stored. */
+  onAddImages: (files: File[]) => Promise<number>;
   onListing: (listing: DraftListing) => void;
   /** Offered for PDFs: use the dropped file as what buyers download. */
   onUseAsDownload?: (file: File) => Promise<void>;
@@ -89,8 +90,8 @@ export function MockupMaker({
     if (files.length === 0) return;
     setBusy("adding");
     try {
-      await onAddImages(files);
-      setAdded(true);
+      const stored = await onAddImages(files);
+      if (stored > 0) setAdded(true);
     } finally {
       setBusy("");
     }

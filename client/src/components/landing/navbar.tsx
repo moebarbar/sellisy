@@ -84,7 +84,7 @@ export function Navbar() {
               Sign in
             </a>
             <a
-              href="/auth"
+              href="/auth?mode=signup"
               className="inline-flex items-center rounded-full bg-[#141416] text-[#F7F5EE] px-5 py-2.5 text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-sm"
               data-testid="button-nav-cta"
             >

@@ -31,12 +31,12 @@ const CALL_TIMEOUT_MS = 90_000;
 export type PromptImage = { mediaType: "image/jpeg" | "image/png"; data: string };
 type Effort = "low" | "medium" | "high";
 
-async function callOnce(params: { prompt: string; model: string; maxTokens: number; apiKey: string; image?: PromptImage; effort?: Effort }): Promise<string> {
+async function callOnce(params: { prompt: string; model: string; maxTokens: number; apiKey: string; image?: PromptImage; effort?: Effort; timeoutMs?: number }): Promise<string> {
   // Hard per-call timeout — without it a hung connection can stall a
   // launch past the stuck-run threshold and strand the user.
   const res = await fetch(API_URL, {
     method: "POST",
-    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    signal: AbortSignal.timeout(params.timeoutMs ?? CALL_TIMEOUT_MS),
     headers: {
       "x-api-key": params.apiKey,
       "anthropic-version": "2023-06-01",
@@ -82,6 +82,9 @@ export async function claudeJson<T = unknown>(params: {
   image?: PromptImage;
   /** Reasoning effort; omit to use the model's default. */
   effort?: Effort;
+  /** For calls a person is waiting on: a shorter limit per call, and fewer retries. */
+  timeoutMs?: number;
+  maxRetries?: number;
 }): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new AnthropicError("ANTHROPIC_API_KEY is not configured", false);
@@ -95,10 +98,10 @@ export async function claudeJson<T = unknown>(params: {
   for (let attempt = 0; ; attempt++) {
     let text: string;
     try {
-      text = await callOnce({ prompt, model, maxTokens, apiKey, image: params.image, effort: params.effort });
+      text = await callOnce({ prompt, model, maxTokens, apiKey, image: params.image, effort: params.effort, timeoutMs: params.timeoutMs });
     } catch (err: any) {
       const retryable = err instanceof AnthropicError ? err.retryable : true;
-      if (retryable && attempt < MAX_TRANSIENT_RETRIES) {
+      if (retryable && attempt < (params.maxRetries ?? MAX_TRANSIENT_RETRIES)) {
         await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
         continue;
       }

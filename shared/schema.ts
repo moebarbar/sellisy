@@ -353,6 +353,34 @@ export const orderItems = pgTable("order_items", {
   index("order_items_product_idx").on(t.productId),
 ]);
 
+// Licence keys (migration 0036). Whether a product issues keys lives in its
+// own table, not on products, so product queries work before 0036 is applied.
+export const licenseSettings = pgTable("license_settings", {
+  productId: varchar("product_id", { length: 64 }).primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// One key per purchased item. A key is good while it is not revoked and its
+// order is still paid for; a refund ends it without any extra step.
+export const licenseKeys = pgTable("license_keys", {
+  id: varchar("id", { length: 64 }).primaryKey().default(sql`gen_random_uuid()`),
+  licenseKey: varchar("license_key", { length: 40 }).notNull(),
+  orderId: varchar("order_id", { length: 64 }).notNull(),
+  orderItemId: varchar("order_item_id", { length: 64 }).notNull(),
+  productId: varchar("product_id", { length: 64 }).notNull(),
+  storeId: varchar("store_id", { length: 64 }).notNull(),
+  revokedAt: timestamp("revoked_at"),
+  checkCount: integer("check_count").notNull().default(0),
+  lastCheckedAt: timestamp("last_checked_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("license_keys_key_idx").on(t.licenseKey),
+  uniqueIndex("license_keys_order_item_idx").on(t.orderItemId),
+  index("license_keys_product_idx").on(t.productId),
+]);
+export type LicenseKey = typeof licenseKeys.$inferSelect;
+
 export const insertOrderItemSchema = createInsertSchema(orderItems).omit({ id: true });
 export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
 export type OrderItem = typeof orderItems.$inferSelect;

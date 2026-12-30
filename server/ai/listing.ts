@@ -29,8 +29,9 @@ export const listingOutput = z.object({
   title: z.string().min(3).max(90),
   tagline: z.string().min(3).max(140),
   description: z.string().min(40).max(1800),
-  highlights: z.array(z.string().min(2).max(110)).min(3).max(6),
-  tags: z.array(z.string().min(2).max(30)).min(3).max(8),
+  // A thin product gets a short listing: one true highlight beats three padded ones.
+  highlights: z.array(z.string().min(2).max(110)).min(1).max(6),
+  tags: z.array(z.string().min(2).max(30)).min(1).max(8),
   productType: z.enum(PRODUCT_TYPES),
 });
 export type Listing = z.infer<typeof listingOutput>;
@@ -60,8 +61,8 @@ Write the listing as a JSON object with exactly these keys:
 - "title": the product's name, at most 90 characters. Use the product's own title if it has one.
 - "tagline": one plain sentence, at most 140 characters, saying what it is and who it is for.
 - "description": 2 or 3 short paragraphs, at most 1800 characters, separated by blank lines. Say what the buyer gets and how they would use it.
-- "highlights": 3 to 6 short bullet points of concrete things included (for example "12 monthly budget pages").
-- "tags": 3 to 8 lower-case search words or short phrases a buyer would type.
+- "highlights": 1 to 6 short bullet points (only as many as are true; never pad) of concrete things included (for example "12 monthly budget pages").
+- "tags": 1 to 8 lower-case search words or short phrases a buyer would type.
 - "productType": one of ${PRODUCT_TYPES.map((t) => `"${t}"`).join(", ")}.
 
 Rules:
@@ -98,6 +99,9 @@ export async function writeListing(input: ListingInput): Promise<Listing> {
     model: LISTING_MODEL,
     maxTokens: 1500,
     effort: "low",
+    // The seller is watching a button: fail in seconds, not minutes.
+    timeoutMs: 30_000,
+    maxRetries: 0,
     ...(input.image ? { image: { mediaType: "image/jpeg" as const, data: input.image } } : {}),
   });
   return validateListing(raw);

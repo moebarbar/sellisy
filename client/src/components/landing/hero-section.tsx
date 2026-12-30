@@ -14,7 +14,7 @@ export function HeroSection() {
         sessionStorage.setItem("sellisy_onboarding_niche", trimmed);
       } catch {}
     }
-    window.location.href = "/auth";
+    window.location.href = "/auth?mode=signup";
   };
 
   return (

@@ -14,3 +14,15 @@ export function downloadTokenGate(
   if (now > token.expiresAt) return { status: 410, message: "Download link expired" };
   return null;
 }
+
+/**
+ * Whether an order entitles the buyer to what they bought. Only a paid order
+ * does: a checkout that was started but never paid (PENDING), a failed one, or
+ * a fully refunded one does not. A partial refund keeps access.
+ *
+ * Every place that hands out or honours a download link must ask this. A link
+ * on its own proves nothing about payment.
+ */
+export function orderGrantsAccess(status: string | null | undefined): boolean {
+  return status === "COMPLETED" || status === "PARTIALLY_REFUNDED";
+}

@@ -140,7 +140,7 @@ export function Footer({ promptForConsent = false }: { promptForConsent?: boolea
             <FooterLink href="/#pricing" testId="footer-link-pricing">Pricing</FooterLink>
             <FooterLink href="/#how-it-works" testId="footer-link-how-it-works">How it works</FooterLink>
             <FooterLink href="/#create" testId="footer-link-create">Content tools</FooterLink>
-            <FooterLink href="/auth" testId="footer-link-start">Start free trial</FooterLink>
+            <FooterLink href="/auth?mode=signup" testId="footer-link-start">Start free trial</FooterLink>
             <FooterLink href="/auth" testId="footer-link-login">Log in</FooterLink>
           </FooterColumn>
 
